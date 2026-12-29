@@ -1,0 +1,26 @@
+name: devtools_kit_example
+description: Demo of flutter_devtools_kit.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_devtools_kit:
+    path: ..
+  dio: ^5.9.0
+  http: ^1.2.0
+  sqflite: ^2.3.0
+  shared_preferences: ^2.3.0
+  path: ^1.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
