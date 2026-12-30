@@ -198,14 +198,16 @@ Rules can target one endpoint instead of every request. The quickest way to
 make one is from a request you have just seen: open it in **Network** and tap
 **Simulate this endpoint** — the pattern arrives filled in.
 
-A pattern is matched against `host + path`. The scheme, the port and the query
-string are not part of it, so a rule survives a move between environments.
+A pattern that starts with `/` is a **path** and matches on any host. Any other
+pattern is matched against `host + path`. Either way the scheme, the port and
+the query string are left out, so a rule survives a move between environments.
 `*` stands for any run of characters, `/` included; everything else is literal.
 
 ```
-GET  */api/users/*     GET https://a.co/api/users/42?x=1
-*    api.foo.com/*     every method on that host
-POST */checkout        only that exact path
+GET  /api/users/*        that path on any host
+*    api.foo.com/*       every method on that host
+POST */checkout          any host, that exact path
+GET  a.co/api/users/42   one request, one environment
 ```
 
 Rules are tried top to bottom and **the first match wins** — later rules are

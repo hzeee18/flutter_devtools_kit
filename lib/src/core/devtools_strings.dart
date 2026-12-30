@@ -865,7 +865,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   @override
   String get simRulePattern => 'URL pattern';
   @override
-  String get simRulePatternHint => '* matches anything. Query and port are ignored.';
+  String get simRulePatternHint =>
+      'Starts with / = any host. * matches anything. Query and port are ignored.';
   @override
   String get simRuleMethod => 'Method';
   @override
@@ -1463,7 +1464,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
   @override
   String get simRulePattern => 'Pola URL';
   @override
-  String get simRulePatternHint => '* cocok apa saja. Query dan port diabaikan.';
+  String get simRulePatternHint =>
+      'Diawali / = host apa pun. * cocok apa saja. Query dan port diabaikan.';
   @override
   String get simRuleMethod => 'Method';
   @override

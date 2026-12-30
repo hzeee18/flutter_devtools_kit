@@ -47,6 +47,26 @@ void main() {
       }
     });
 
+    test('a pattern starting with / is a path, matched against any host', () {
+      // What a tester types first: they think in paths, not in host+path.
+      const m = SimMatcher(pattern: '/users/*');
+      expect(m.matches(Uri.parse('https://jsonplaceholder.typicode.com/users/1'), 'GET'), isTrue);
+      expect(m.matches(Uri.parse('https://other.co/users/9'), 'GET'), isTrue);
+      expect(m.matches(Uri.parse('https://a.co/orders/1'), 'GET'), isFalse);
+    });
+
+    test('a path pattern is still anchored', () {
+      const m = SimMatcher(pattern: '/users');
+      expect(m.matches(Uri.parse('https://a.co/users'), 'GET'), isTrue);
+      expect(m.matches(Uri.parse('https://a.co/users-admin'), 'GET'), isFalse);
+      expect(m.matches(Uri.parse('https://a.co/v1/users'), 'GET'), isFalse);
+    });
+
+    test('a pattern naming a host still has to match it', () {
+      const m = SimMatcher(pattern: 'a.co/users');
+      expect(m.matches(Uri.parse('https://b.co/users'), 'GET'), isFalse);
+    });
+
     test('patternFor turns a request into a starting pattern', () {
       expect(
         SimMatcher.patternFor(Uri.parse('https://a.co:8080/api/users/42?x=1')),

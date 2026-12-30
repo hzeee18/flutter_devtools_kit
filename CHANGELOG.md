@@ -3,8 +3,9 @@
 ## 0.3.0 - 2026-12-30
 
 - **Per-endpoint simulation.** Rules can target one endpoint instead of every
-  request. A pattern matches `host + path` with `*` as the only wildcard; the
-  scheme, port and query string are not part of it. Rules are tried in order
+  request. A pattern starting with `/` matches that path on any host; any other
+  pattern matches `host + path`. `*` is the only wildcard, and the scheme, port
+  and query string are not part of the match. Rules are tried in order
   and the first match wins, including when it simulates nothing — which is how
   one endpoint is let through while the rest fail. With no match, the global
   rules apply as before. A simulated response names the pattern that claimed it

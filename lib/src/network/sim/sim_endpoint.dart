@@ -4,8 +4,11 @@ import 'sim_rules.dart';
 
 /// Which requests a rule applies to: an HTTP method and a URL pattern.
 ///
-/// The pattern is matched against `host + path` — no scheme, no port, no query
-/// — so a rule keeps working against another environment or a changing query.
+/// A pattern beginning with `/` is a path and matches on any host — what a
+/// tester types first, because they think in paths. Any other pattern is
+/// matched against `host + path`. Either way the scheme, the port and the
+/// query string are left out, so a rule survives a move between environments.
+///
 /// `*` stands for any run of characters, `/` included; everything else is
 /// literal, so a pattern carrying `.` or `+` means those characters.
 @immutable
@@ -21,12 +24,14 @@ class SimMatcher {
   /// `host/path` with `*` as the wildcard. Blank matches nothing.
   final String pattern;
 
-  /// The part of [uri] a pattern is written against.
-  static String targetOf(Uri uri) => '${uri.host}${uri.path}';
+  /// The part of [uri] that [pattern] is matched against: the path alone for a
+  /// path pattern, otherwise host and path together.
+  static String targetFor(String pattern, Uri uri) =>
+      pattern.startsWith('/') ? uri.path : '${uri.host}${uri.path}';
 
   /// A pattern that matches exactly [uri] — what the editor starts from when a
   /// rule is created out of a request that was seen.
-  static String patternFor(Uri uri) => targetOf(uri);
+  static String patternFor(Uri uri) => '${uri.host}${uri.path}';
 
   /// Whether this rule covers [uri] called with [requestMethod].
   bool matches(Uri uri, String requestMethod) {
@@ -37,7 +42,7 @@ class SimMatcher {
         method.trim().toUpperCase() != requestMethod.trim().toUpperCase()) {
       return false;
     }
-    return _regexOf(p).hasMatch(targetOf(uri).toLowerCase());
+    return _regexOf(p).hasMatch(targetFor(p, uri).toLowerCase());
   }
 
   /// Anchored at both ends, so a pattern without a wildcard is exact rather
