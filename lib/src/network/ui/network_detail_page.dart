@@ -24,7 +24,12 @@ class NetworkDetailPage extends StatelessWidget {
       suggestedPattern: SimMatcher.patternFor(entry.uri),
       suggestedMethod: entry.method,
     );
-    if (rule != null) store.sim.addEndpointRule(rule);
+    if (rule == null || !context.mounted) return;
+    store.sim.addEndpointRule(rule);
+    // The list it lands in is on another page, and simulation is off by
+    // default, so saying nothing would read as the button doing nothing.
+    final s = DevtoolsStrings.of(context);
+    UiUtils.toast(context, store.sim.enabled ? s.simRuleAdded : s.simRuleAddedOff);
   }
 
   final NetworkEntry entry;

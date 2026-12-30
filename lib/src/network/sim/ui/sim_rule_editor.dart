@@ -48,7 +48,7 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
 
   /// Offered as a dropdown beside the pattern: one tap, no typing, and which
   /// one is active is visible instead of hidden in a text field holding `*`.
-  static const List<String> _methods = <String>[
+  static const List<String> _commonMethods = <String>[
     SimMatcher.anyMethod,
     'GET',
     'POST',
@@ -56,6 +56,13 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
     'PATCH',
     'DELETE',
   ];
+
+  /// The common verbs plus whatever this rule already uses. A request can carry
+  /// any method — HEAD for a size check, OPTIONS for a preflight — and a
+  /// DropdownButton whose value is missing from its items throws, which would
+  /// red-screen the very flow this editor exists for.
+  List<String> get _methods =>
+      _commonMethods.contains(_method) ? _commonMethods : <String>[..._commonMethods, _method];
   late SimEndpointRule _rule =
       widget.initial ??
       SimEndpointRule(

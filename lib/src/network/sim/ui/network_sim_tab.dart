@@ -25,14 +25,7 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
   NetworkSimStore get _store => widget.store;
   SimRules get _rules => _store.rules;
 
-  /// Bumped by Reset so the effect editor is rebuilt from scratch: its text
-  /// fields are seeded once, and a reset has to reach them.
-  int _resetToken = 0;
-
-  void _resetAll() {
-    _store.reset();
-    setState(() => _resetToken++);
-  }
+  void _resetAll() => _store.reset();
 
   String _summary(DevtoolsStrings s) {
     if (!_store.enabled) return s.simSummaryOff;
@@ -213,11 +206,7 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
                         ],
                       ),
                     ),
-                    SimEffectEditor(
-                      key: ValueKey<String>('devtools_sim_global_$_resetToken'),
-                      rules: r,
-                      onChanged: _store.update,
-                    ),
+                    SimEffectEditor(rules: r, onChanged: _store.update),
                     Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: t.spacing.md,

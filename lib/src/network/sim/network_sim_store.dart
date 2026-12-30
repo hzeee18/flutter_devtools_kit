@@ -82,12 +82,10 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   /// Replaces the rules. Forced error and mock are mutually exclusive: when
   /// both arrive enabled, the one that was already on is switched off.
   void update(SimRules next) {
-    var r = next;
-    if (r.error.enabled && r.mock.enabled) {
-      r = _rules.mock.enabled && !_rules.error.enabled
-          ? r.copyWith(mock: r.mock.copyWith(enabled: false))
-          : r.copyWith(error: r.error.copyWith(enabled: false));
-    }
+    // One armed effect, always: the old guard here covered only error-vs-mock
+    // and left offline-vs-mock reachable, which is the same silent-override
+    // defect SimEffect exists to kill.
+    final r = next.normalized;
     if (r == _rules) return;
     _rules = r;
     notifyListeners();
@@ -95,7 +93,7 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
 
   /// Applies code-set defaults (`DevtoolsConfig.networkSim`).
   void configure({required bool enabled, required SimRules rules}) {
-    _rules = rules;
+    _rules = rules.normalized;
     setEnabled(enabled);
     notifyListeners();
   }
@@ -140,7 +138,15 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   SimPlan? plan(Uri uri, String method) {
     if (!_enabled || _inExemptZone) return null;
     final (r, pattern) = _resolve(uri, method);
-    if (!r.anyActive) return null;
+    if (!r.anyActive) {
+      // An endpoint rule that lets the request through is still the reason it
+      // was not simulated. Recording it keeps "everything fails except this
+      // one" distinguishable from "my pattern never matched", which is the
+      // failure this feature must not have.
+      return pattern == null
+          ? null
+          : SimPlan(delay: Duration.zero, outcome: SimOutcome.none, pattern: pattern);
+    }
 
     // Offline wins over everything and fails at once (no latency).
     if (r.offline) {

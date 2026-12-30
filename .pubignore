@@ -1,5 +1,36 @@
-# Process artifacts: design docs and implementation plans belong in the repo,
-# not in the archive people download. Keeping them out also satisfies pub's
-# "doc/ not docs/" layout check without renaming a directory whose contents
-# were never meant to ship.
+# WARNING: a .pubignore REPLACES .gitignore for publishing — it does not add to
+# it. Everything .gitignore keeps out of the repo must be repeated here, or it
+# ships. (This file once held only `docs/`, and the archive grew to 47 MB of
+# local Dart kernel caches from build/.)
+
+# Process artifacts: design docs and implementation plans belong in the
+# repository, not in the archive people download. Keeping them out also
+# satisfies pub's "doc/ not docs/" layout check.
 docs/
+
+# Mirrors .gitignore.
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+*.iml
+*.ipr
+*.iws
+.idea/
+**/.vscode/*
+!/.vscode/settings.json
+/pubspec.lock
+**/doc/api/
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+/coverage/
+
+# Scratch space for plan execution; git-ignored, so .gitignore used to cover it.
+.superpowers/

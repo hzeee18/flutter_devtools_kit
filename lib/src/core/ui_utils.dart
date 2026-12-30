@@ -28,13 +28,18 @@ class UiUtils {
   static Future<void> copy(BuildContext context, String text, String message) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger
+    toast(context, message);
+  }
+
+  /// Brief confirmation in the nearest ScaffoldMessenger. An action whose
+  /// result is off screen needs to say it happened.
+  static void toast(BuildContext context, String message) {
+    ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          duration: const Duration(milliseconds: 1400),
+          duration: const Duration(milliseconds: 1800),
           behavior: SnackBarBehavior.floating,
         ),
       );

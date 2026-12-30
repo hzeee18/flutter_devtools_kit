@@ -41,8 +41,27 @@
 - Xray: the radial menu steps away from a screen edge while open, so six items
   sit on a full ring (~72px) instead of a wide arc (~139px).
 
+### Behaviour changes
+
+- A forced status (`SimErrorKind.status`) is folded into `mock` when rules
+  arrive through `update`, `configure` or `DevtoolsConfig.networkSim`. The
+  status and body served are unchanged, but the request is now recorded as
+  `SimOutcome.mock` rather than `SimOutcome.status`, so its SIM pill reads
+  "mocked 503". One representation means the page cannot show one thing while
+  another fires.
+- Rules reaching the store are normalised to a single armed effect, in the
+  order `plan()` already resolved them. Setting, say, `offline` and `mock`
+  together no longer leaves `mock` looking armed while offline runs.
+
+### Breaking for custom strings
+
+`DevtoolsStrings` is abstract, and this release adds members to it. An app
+passing its own implementation to `DevtoolsStrings.resolve(custom: ...)` must
+implement them to compile. `DevtoolsStringsEn` and `DevtoolsStringsId` already
+have them.
+
 `SimRules`, `SimErrorKind`, `SimMockRule`, `NetworkSimStore.rules` and
-`SimRuleSource` are unchanged; this release only adds to them.
+`SimRuleSource` keep their shapes and behaviour.
 
 ## 0.2.0 - 2026-12-30
 

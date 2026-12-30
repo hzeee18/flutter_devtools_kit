@@ -267,6 +267,29 @@ class SimRules {
     ),
   };
 
+  /// These rules with exactly one effect armed, and a forced status folded
+  /// into [mock].
+  ///
+  /// Rules can arrive from app code (`DevtoolsConfig.networkSim`, `update`,
+  /// `configure`) with two effects set at once, or using 0.2.0's
+  /// `SimErrorKind.status` — which does the same thing as a mock but is a
+  /// different field, so the page would edit one while the other fired.
+  /// Normalising on the way in means what is on screen is always what runs.
+  /// Behaviour is preserved: the same status and body still come back.
+  SimRules get normalized {
+    // Same order plan() resolves in, or normalising would change which effect
+    // wins: offline beats a forced status, not the other way round.
+    if (offline) return withFailure(SimFailure.offline);
+    if (error.enabled && error.kind == SimErrorKind.status) {
+      return SimRules(
+        delay: delay,
+        error: error.copyWith(enabled: false),
+        mock: mock.copyWith(enabled: true, statusCode: error.statusCode, body: error.body),
+      );
+    }
+    return withEffect(effect);
+  }
+
   /// Same rules failing with [choice]. Implies [SimEffect.fail].
   SimRules withFailure(SimFailure choice) => SimRules(
     offline: choice == SimFailure.offline,

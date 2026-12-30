@@ -302,6 +302,8 @@ abstract class DevtoolsStrings {
   String simMatched(String pattern);
   String simSummaryRules(int count);
   String get simSimulateThis;
+  String get simRuleAdded;
+  String get simRuleAddedOff;
   String get simRulesTitle;
   String get simRulesEmpty;
   String get simAddRule;
@@ -850,6 +852,10 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String simMatched(String pattern) => 'matched $pattern';
   @override
   String simSummaryRules(int count) => count == 1 ? '1 endpoint rule' : '\$count endpoint rules';
+  @override
+  String get simRuleAdded => 'Rule added.';
+  @override
+  String get simRuleAddedOff => 'Rule added — turn Simulation on to use it.';
   @override
   String get simSimulateThis => 'Simulate this endpoint';
   @override
@@ -1460,6 +1466,10 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String simMatched(String pattern) => 'cocok $pattern';
   @override
   String simSummaryRules(int count) => '\$count aturan endpoint';
+  @override
+  String get simRuleAdded => 'Aturan ditambahkan.';
+  @override
+  String get simRuleAddedOff => 'Aturan ditambahkan — nyalakan Simulation untuk memakainya.';
   @override
   String get simSimulateThis => 'Simulasikan endpoint ini';
   @override

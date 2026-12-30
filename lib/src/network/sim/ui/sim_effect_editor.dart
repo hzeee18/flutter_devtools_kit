@@ -25,7 +25,6 @@ class SimEffectEditor extends StatefulWidget {
 class _SimEffectEditorState extends State<SimEffectEditor> {
   late final TextEditingController _delayCtrl;
   late final TextEditingController _jitterCtrl;
-  late final TextEditingController _errBodyCtrl;
   late final TextEditingController _mockStatusCtrl;
   late final TextEditingController _mockHeadersCtrl;
   late final TextEditingController _mockBodyCtrl;
@@ -42,17 +41,37 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
     final r = widget.rules;
     _delayCtrl = TextEditingController(text: '${r.delay.delay.inMilliseconds}');
     _jitterCtrl = TextEditingController(text: '${r.delay.jitter.inMilliseconds}');
-    _errBodyCtrl = TextEditingController(text: r.error.body);
     _mockStatusCtrl = TextEditingController(text: '${r.mock.statusCode}');
     _mockHeadersCtrl = TextEditingController(text: SimInput.headersToText(r.mock.headers));
     _mockBodyCtrl = TextEditingController(text: r.mock.body);
+  }
+
+  /// Re-seeds a field when the rules changed somewhere else — app code calling
+  /// `update` or `configure`, or Reset.
+  ///
+  /// Only when the text does not already describe the new value: typing also
+  /// changes `widget.rules`, and overwriting then would fight the keyboard and
+  /// move the caret.
+  void _sync(TextEditingController c, String value) {
+    if (c.text != value) c.text = value;
+  }
+
+  @override
+  void didUpdateWidget(SimEffectEditor old) {
+    super.didUpdateWidget(old);
+    if (old.rules == widget.rules) return;
+    final r = widget.rules;
+    _sync(_delayCtrl, '${r.delay.delay.inMilliseconds}');
+    _sync(_jitterCtrl, '${r.delay.jitter.inMilliseconds}');
+    _sync(_mockStatusCtrl, '${r.mock.statusCode}');
+    _sync(_mockHeadersCtrl, SimInput.headersToText(r.mock.headers));
+    _sync(_mockBodyCtrl, r.mock.body);
   }
 
   @override
   void dispose() {
     _delayCtrl.dispose();
     _jitterCtrl.dispose();
-    _errBodyCtrl.dispose();
     _mockStatusCtrl.dispose();
     _mockHeadersCtrl.dispose();
     _mockBodyCtrl.dispose();
