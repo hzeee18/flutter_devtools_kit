@@ -37,7 +37,10 @@ class DevtoolsDioInterceptor extends Interceptor {
     // Structured bodies are kept as they are; text is produced on display.
     final body = _bodyOf(options.data);
     // Network Simulation: null (and allocation-free) unless it is on.
-    final plan = _s.simPlan(options.uri, options.method);
+    // The interceptor owns this request's entry, so the loss draw happens here
+    // and nowhere else; a drop wins over whatever effect was configured.
+    final plan =
+        _s.simLossDraw(options.uri, options.method) ?? _s.simPlan(options.uri, options.method);
     final entry = _s.begin(
       source: NetworkSource.dio,
       method: options.method,

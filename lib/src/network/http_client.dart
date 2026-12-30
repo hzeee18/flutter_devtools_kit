@@ -32,7 +32,9 @@ class DevtoolsHttpClient extends http.BaseClient {
     if (!Devtools.enabled) return _inner.send(request);
     final body = _requestBody(request);
     // Network Simulation: null (and allocation-free) unless it is on.
-    final plan = _s.simPlan(request.url, request.method);
+    // This wrapper owns the entry, so the loss draw belongs here.
+    final plan =
+        _s.simLossDraw(request.url, request.method) ?? _s.simPlan(request.url, request.method);
     final entry = _s.begin(
       source: NetworkSource.http,
       method: request.method,

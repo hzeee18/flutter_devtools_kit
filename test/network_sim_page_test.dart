@@ -691,7 +691,7 @@ void main() {
       final s = NetworkSimStore(random: Random(1))..setEnabled(true);
       s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
       for (var i = 0; i < 4; i++) {
-        s.plan(Uri.parse('https://a.co/$i'), 'GET');
+        s.lossDraw(Uri.parse('https://a.co/$i'), 'GET');
       }
       await tester.pumpWidget(_host(NetworkSimTab(store: s)));
       await tester.pump();

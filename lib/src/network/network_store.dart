@@ -34,6 +34,14 @@ class NetworkStore extends ChangeNotifier {
     return s.plan(uri, method);
   }
 
+  /// The packet-loss draw for one request. Call once, from the layer that owns
+  /// the entry — see [NetworkSimStore.lossDraw].
+  SimPlan? simLossDraw(Uri uri, String method) {
+    final s = _sim;
+    if (s == null || !Devtools.enabled) return null;
+    return s.lossDraw(uri, method);
+  }
+
   /// Switches simulation off (kit turned off at runtime / tests).
   void resetSimulation() => _sim?.reset();
 

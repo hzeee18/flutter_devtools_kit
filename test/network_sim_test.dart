@@ -418,6 +418,46 @@ void main() {
   });
 
   group('recording', () {
+    test('the loss draw runs once per request, not once per capture layer', () async {
+      // Dio sits on top of dart:io, and both capture layers ask for a plan.
+      // For the older effects that was harmless: the second answer matched the
+      // first and was discarded. A random draw re-rolls, so the real loss rate
+      // became 1-(1-p)^2 and the drop lost its record on the way.
+      simOn(const SimRules(loss: SimLossRule(enabled: true, percent: 0)));
+      final dio = Dio(BaseOptions(baseUrl: base.toString()))
+        ..interceptors.add(DevtoolsDioInterceptor());
+      await dio.get<dynamic>('/x');
+      expect(sim().lossConsidered, 1, reason: 'one request is one draw');
+      expect(hits, 1);
+      dio.close();
+    });
+
+    test('a dropped request is drawn once and keeps its record', () async {
+      simOn(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      final dio = Dio(BaseOptions(baseUrl: base.toString()))
+        ..interceptors.add(DevtoolsDioInterceptor());
+      await expectLater(dio.get<dynamic>('/x'), throwsA(isA<DioException>()));
+      expect(sim().lossConsidered, 1);
+      expect(sim().lossDropped, 1);
+      expect(hits, 0, reason: 'a dropped request never reaches the server');
+      final e = Devtools.network.entries.single;
+      expect(e.simulation, isNotNull, reason: 'without it the drop looks like a real failure');
+      dio.close();
+    });
+
+    test('plain dart:io traffic is drawn too, exactly once', () async {
+      simOn(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      final client = HttpClient();
+      await expectLater(
+        client.getUrl(base.resolve('/x')).then((r) => r.close()),
+        throwsA(isA<Object>()),
+      );
+      expect(sim().lossConsidered, 1);
+      expect(sim().lossDropped, 1);
+      expect(hits, 0);
+      client.close(force: true);
+    });
+
     test('simulated entries are marked, with the rule that applied', () async {
       simOn(
         const SimRules(
@@ -433,6 +473,21 @@ void main() {
       expect(e.simulation!.statusCode, 500);
       expect(e.simulation!.delay, const Duration(milliseconds: 20));
       expect(Devtools.network.failedCount, 1);
+      dio.close();
+    });
+
+    test('a dropped request is marked as simulated, like any other effect', () async {
+      simOn(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      final dio = dioWith(_CountingAdapter());
+      await expectLater(dio.get<dynamic>('/x'), throwsA(isA<DioException>()));
+      final e = Devtools.network.entries.single;
+      expect(
+        e.simulation,
+        isNotNull,
+        reason: 'without the record the row shows no SIM pill and the drop looks real',
+      );
+      expect(e.simulation!.outcome, SimOutcome.connectionTimeout);
+      expect(e.isSimulated, isTrue);
       dio.close();
     });
 
@@ -892,21 +947,30 @@ void main() {
   });
 
   group('packet loss: some requests are dropped, not all', () {
+    // The draw has its own entry point: `plan` is a pure function of the rules
+    // and may be asked twice for one request, which a draw must never be.
+    test('plan() never draws, so asking it twice cannot re-roll', () {
+      final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      expect(s.plan(Uri.parse('https://a.co/x'), 'GET'), isNull);
+      expect(s.lossConsidered, 0);
+    });
+
     test('0% drops nothing, 100% drops everything', () {
-      SimPlan? planWith(int percent) {
+      SimPlan? drawWith(int percent) {
         final s = NetworkSimStore(random: Random(1))..setEnabled(true);
         s.update(SimRules(loss: SimLossRule(enabled: true, percent: percent)));
-        return s.plan(Uri.parse('https://a.co/x'), 'GET');
+        return s.lossDraw(Uri.parse('https://a.co/x'), 'GET');
       }
 
-      expect(planWith(0), isNull, reason: 'nothing is altered');
-      expect(planWith(100)!.outcome, SimOutcome.connectionTimeout);
+      expect(drawWith(0), isNull);
+      expect(drawWith(100)!.outcome, SimOutcome.connectionTimeout);
     });
 
     test('a dropped request never reaches the network', () {
       final s = NetworkSimStore(random: Random(1))..setEnabled(true);
       s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
-      final plan = s.plan(Uri.parse('https://a.co/x'), 'GET')!;
+      final plan = s.lossDraw(Uri.parse('https://a.co/x'), 'GET')!;
       expect(plan.skipsNetwork, isTrue);
       expect(plan.isTransportFailure, isTrue);
     });
@@ -916,7 +980,7 @@ void main() {
       s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 30)));
       var dropped = 0;
       for (var i = 0; i < 1000; i++) {
-        if (s.plan(Uri.parse('https://a.co/$i'), 'GET')?.skipsNetwork ?? false) dropped++;
+        if (s.lossDraw(Uri.parse('https://a.co/$i'), 'GET') != null) dropped++;
       }
       expect(dropped, greaterThan(200), reason: '30% of 1000, with room for chance');
       expect(dropped, lessThan(400));
@@ -926,7 +990,7 @@ void main() {
       final s = NetworkSimStore(random: Random(3))..setEnabled(true);
       s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
       for (var i = 0; i < 5; i++) {
-        s.plan(Uri.parse('https://a.co/$i'), 'GET');
+        s.lossDraw(Uri.parse('https://a.co/$i'), 'GET');
       }
       expect(s.lossConsidered, 5);
       expect(s.lossDropped, 5);
@@ -936,15 +1000,22 @@ void main() {
     test('nothing is counted while loss is off', () {
       final s = NetworkSimStore(random: Random(3))..setEnabled(true);
       s.update(const SimRules(delay: SimDelayRule(enabled: true)));
-      s.plan(Uri.parse('https://a.co/x'), 'GET');
+      expect(s.lossDraw(Uri.parse('https://a.co/x'), 'GET'), isNull);
       expect(s.lossConsidered, 0);
       expect(s.lossRate, 0);
+    });
+
+    test('nothing is drawn while the master switch is off', () {
+      final s = NetworkSimStore(random: Random(3));
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      expect(s.lossDraw(Uri.parse('https://a.co/x'), 'GET'), isNull);
+      expect(s.lossConsidered, 0);
     });
 
     test('reset clears the tally', () {
       final s = NetworkSimStore(random: Random(3))..setEnabled(true);
       s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
-      s.plan(Uri.parse('https://a.co/x'), 'GET');
+      s.lossDraw(Uri.parse('https://a.co/x'), 'GET');
       s.reset();
       expect(s.lossDropped, 0);
       expect(s.lossConsidered, 0);
@@ -958,7 +1029,9 @@ void main() {
           mock: SimMockRule(enabled: true, statusCode: 201),
         ),
       );
-      expect(s.plan(Uri.parse('https://a.co/x'), 'GET')!.statusCode, 201);
+      final uri = Uri.parse('https://a.co/x');
+      expect(s.lossDraw(uri, 'GET'), isNull);
+      expect(s.plan(uri, 'GET')!.statusCode, 201);
     });
 
     test('loss counts as something happening', () {
@@ -974,8 +1047,9 @@ void main() {
           rules: SimRules(loss: SimLossRule(enabled: true, percent: 100)),
         ),
       );
-      expect(s.plan(Uri.parse('https://a.co/flaky'), 'GET')!.skipsNetwork, isTrue);
-      expect(s.plan(Uri.parse('https://a.co/stable'), 'GET'), isNull);
+      expect(s.lossDraw(Uri.parse('https://a.co/flaky'), 'GET')!.skipsNetwork, isTrue);
+      expect(s.lossDraw(Uri.parse('https://a.co/stable'), 'GET'), isNull);
+      expect(s.lossConsidered, 1, reason: 'only the matching endpoint is in the running');
     });
   });
 }

@@ -147,6 +147,29 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
     return (_rules, null);
   }
 
+  /// Draws for packet loss, returning the plan for a dropped request or null.
+  ///
+  /// **Call once per request, from the layer that owns its entry.** Dio and
+  /// `package:http` both sit on `dart:io`, so every request passes two capture
+  /// layers. Asking [plan] twice was harmless while it was a pure function of
+  /// the rules — the second answer matched the first and was discarded. A draw
+  /// is not pure: asking twice re-rolls, which makes the real loss rate
+  /// `1-(1-p)^2` and leaves the drop without a record when the second roll is
+  /// the one that fires.
+  SimPlan? lossDraw(Uri uri, String method) {
+    if (!_enabled || _inExemptZone) return null;
+    final (r, pattern) = _resolve(uri, method);
+    if (!r.loss.enabled) return null;
+    _lossConsidered++;
+    if (_random.nextInt(100) >= r.loss.percent) return null;
+    _lossDropped++;
+    return SimPlan(
+      delay: r.delay.enabled ? _delayOf(r.delay) : Duration.zero,
+      outcome: SimOutcome.connectionTimeout,
+      pattern: pattern,
+    );
+  }
+
   /// What to do with this request, or `null` when it is left alone (switch
   /// off, nothing configured, or an exempt zone).
   SimPlan? plan(Uri uri, String method) {
@@ -165,21 +188,6 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
     // Offline wins over everything and fails at once (no latency).
     if (r.offline) {
       return SimPlan(delay: Duration.zero, outcome: SimOutcome.offline, pattern: pattern);
-    }
-
-    // The draw comes first: a dropped request never gets as far as the effect.
-    // Counted only when loss is on, so lossRate is not diluted by requests that
-    // were never in the running.
-    if (r.loss.enabled) {
-      _lossConsidered++;
-      if (_random.nextInt(100) < r.loss.percent) {
-        _lossDropped++;
-        return SimPlan(
-          delay: r.delay.enabled ? _delayOf(r.delay) : Duration.zero,
-          outcome: SimOutcome.connectionTimeout,
-          pattern: pattern,
-        );
-      }
     }
 
     final delay = r.delay.enabled ? _delayOf(r.delay) : Duration.zero;

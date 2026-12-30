@@ -225,6 +225,10 @@ class _CapturingRequest implements HttpClientRequest {
   Future<HttpClientResponse> close() async {
     _prepare();
     if (_skip) return _inner.close();
+    // Only here is it settled that no higher layer owns this request, so only
+    // here may the loss draw run — drawing in `_wrap`, before the marker
+    // header exists, rolled a second time for every Dio and http request.
+    final plan = _store.simLossDraw(_inner.uri, _inner.method) ?? _plan;
     final entry = _store.begin(
       source: NetworkSource.io,
       method: _inner.method,
@@ -233,12 +237,19 @@ class _CapturingRequest implements HttpClientRequest {
       requestBodyRaw: _bodyCollector.total == 0 ? null : _bodyCollector,
       requestBodySize: _bodyCollector.total,
       requestBodyTruncated: _bodyCollector.truncated,
-      simulation: _plan?.record,
+      simulation: plan?.record,
     );
     if (entry == null) return _inner.close();
     try {
       // Delay: before the request goes out.
-      if (_plan != null) await _plan.wait();
+      if (plan != null) await plan.wait();
+      if (plan != null && plan.skipsNetwork) {
+        // Dropped: nothing is sent, and the failure is the transport's own.
+        final error = plan.ioError(_inner.uri);
+        _store.fail(entry, error);
+        _inner.abort(error);
+        throw error;
+      }
       final response = await _inner.close();
       return _CapturingResponse(response, _store, entry, _flatHeaders(response.headers));
     } catch (e) {
