@@ -299,6 +299,12 @@ abstract class DevtoolsStrings {
   String get simDelayIgnored;
   String get simIdleBanner;
   String simMatched(String pattern);
+  String get simRuleTitle;
+  String get simRulePattern;
+  String get simRulePatternHint;
+  String get simRuleMethod;
+  String get simRuleSave;
+  String get simRuleCancel;
   String get simOffline;
   String get simOfflineHint;
   String get simDelay;
@@ -824,6 +830,18 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
   @override
   String simMatched(String pattern) => 'matched $pattern';
+  @override
+  String get simRuleTitle => 'Endpoint rule';
+  @override
+  String get simRulePattern => 'URL pattern';
+  @override
+  String get simRulePatternHint => '* matches anything. Query and port are ignored.';
+  @override
+  String get simRuleMethod => 'Method';
+  @override
+  String get simRuleSave => 'Save';
+  @override
+  String get simRuleCancel => 'Cancel';
   @override
   String get simOffline => 'Offline';
   @override
@@ -1389,6 +1407,18 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
   @override
   String simMatched(String pattern) => 'cocok $pattern';
+  @override
+  String get simRuleTitle => 'Aturan endpoint';
+  @override
+  String get simRulePattern => 'Pola URL';
+  @override
+  String get simRulePatternHint => '* cocok apa saja. Query dan port diabaikan.';
+  @override
+  String get simRuleMethod => 'Method';
+  @override
+  String get simRuleSave => 'Simpan';
+  @override
+  String get simRuleCancel => 'Batal';
   @override
   String get simOffline => 'Offline';
   @override

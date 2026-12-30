@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
 import 'package:flutter_devtools_kit/src/network/sim/sim_input.dart';
 import 'package:flutter_devtools_kit/src/network/sim/ui/network_sim_tab.dart';
+import 'package:flutter_devtools_kit/src/network/sim/ui/sim_rule_editor.dart';
 import 'package:flutter_devtools_kit/src/network/ui/network_detail_page.dart';
 import 'package:flutter_devtools_kit/src/network/ui/network_tab.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -189,6 +190,116 @@ void main() {
       expect(find.byKey(const ValueKey<String>('devtools_network_sim_note')), findsOneWidget);
       expect(find.text('SIM forced 500'), findsOneWidget);
       dio.close();
+    });
+  });
+
+  group('endpoint rule editor', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('returns a rule built from what was typed', (tester) async {
+      tall(tester);
+      SimEndpointRule? saved;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await showSimRuleEditor(
+                  context,
+                  suggestedPattern: 'a.co/api/users/42',
+                  suggestedMethod: 'GET',
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      // The suggestion arrives already filled in.
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey<String>('devtools_sim_rule_pattern')))
+            .controller!
+            .text,
+        'a.co/api/users/42',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_respond')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
+      await tester.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.matcher.pattern, 'a.co/api/users/42');
+      expect(saved!.matcher.method, 'GET');
+      expect(saved!.rules.effect, SimEffect.respond);
+      expect(saved!.enabled, isTrue);
+    });
+
+    testWidgets('a blank pattern cannot be saved', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSimRuleEditor(context),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey<String>('devtools_sim_rule_save')))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('devtools_sim_rule_pattern')),
+        '   ',
+      );
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey<String>('devtools_sim_rule_save')))
+            .onPressed,
+        isNull,
+        reason: 'whitespace is not a pattern',
+      );
+    });
+
+    testWidgets('cancel returns nothing', (tester) async {
+      tall(tester);
+      var called = false;
+      SimEndpointRule? saved;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await showSimRuleEditor(context, suggestedPattern: '*/x');
+                called = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_cancel')));
+      await tester.pumpAndSettle();
+      expect(called, isTrue);
+      expect(saved, isNull);
     });
   });
 }
