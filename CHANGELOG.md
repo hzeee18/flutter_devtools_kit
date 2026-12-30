@@ -2,6 +2,121 @@
 
 ## Unreleased
 
+- **Network Simulation** (6th tool, "Simulation" in the menu): global fault injection
+  for QA. Master on/off, **Offline**, **Delay** (presets Slow 3G / 2G / 500 ms /
+  2 s, custom value, optional jitter), **Force error** (connection / receive
+  timeout, refused, no route, or status 400 / 401 / 403 / 404 / 429 / 500 / 502 /
+  503 with optional body) and **Mock response** (JSON editor with validation,
+  status, headers). Works for Dio, `package:http` and `dart:io` alike and fails
+  with the transport's own types (`DioException` of the right
+  `DioExceptionType`, `SocketException` / `TimeoutException`). Simulated requests
+  are marked with a SIM pill in the Network list and detail. A green dot (same as
+  Xray) shows on the menu item and the main button while it is on. Everything is
+  off by default and a no-op when the kit is disabled. New API:
+  `NetworkSimConfig` (`DevtoolsConfig.networkSim`), `Devtools.networkSim`,
+  `NetworkSimStore`, `SimRules` and friends, `NetworkEntry.simulation`,
+  `DevtoolsTool.simulation`. New strings (en + id).
+
+- Xray: **show on screen.** A locate button on every inventory row and in the badge
+  sheet dims the app and outlines the widget (id + type label). It is view-only
+  and persistent (the app takes no taps, the outline settles and stays) until you
+  leave with Back to Xray / Close. The bounds are re-resolved with one scan on
+  entry; a widget scrolled out of view is scrolled into view first. Failure cases are
+  explained, never drawn wrong: off screen, covered by a dialog/sheet/menu/other
+  widget, gone (route changed), and scrolled out of a lazy list (with a
+  "Scroll to it" action that scrolls back and highlights it).
+  `XrayController.locate`, `scrollToAndLocate`, `clearLocate`, `XrayLocateStatus`.
+- Xray: **rename an id on the device** (tap the id or the edit icon): snake_case,
+  no spaces, no leading digit, live validation, clash warning, reset to suggested.
+  The custom id survives rescans and navigation and is the exported `id`; the CLI
+  injects it verbatim. `XrayIdRules`, `XrayController.setCustomId/resetCustomId`.
+- Xray: **naming template** editable at runtime (Naming row on the Xray page, live
+  preview, reset). Placeholders `{screen} {file} {widget} {label} {index}` are the
+  same in `XrayConfig.namingTemplate` and the CLI `--template`; ids renamed by
+  hand are never overwritten. `XrayConfig.copyWith`, `XrayNaming.placeholders`.
+- Xray: **dialogs, sheets, menus, drawers, snackbars, banners, tooltips** are scanned
+  and grouped by surface; widgets behind an open modal are marked covered and get
+  no badge. New catalog entries (`PopupMenuItem`, `MenuItemButton`,
+  `SnackBarAction`, `DropdownMenuItem`, `SimpleDialogOption`, ...). Real occlusion
+  by hit testing (a `Container` painted over a button covers it). Badges are clipped
+  to the visible part of the widget (scroll viewports, clips, app bars, status and
+  gesture bars). Framework-built controls: the tooltip bubble is listed and maps to
+  your `Tooltip(...)`; legacy `BottomNavigationBar` tiles map to the `Icon` you
+  wrote in `BottomNavigationBarItem(icon: ...)`; date-picker cells and other
+  framework-only parts show their accessibility label as the locator.
+- Floating menu: the open motion swings items along an arc with a small detent
+  overshoot, staggered, interruptible, closing faster; items are bigger (52px) and the
+  ring radius is computed (clears the button, 20px between neighbours): a full ring in
+  open space, a narrower arc near edges and corners, always fully on screen.
+- The shared list rows use flat press feedback (no expanding ripple).
+- Known limits: hit testing cannot see overlays that are not hit-testable
+  (`IgnorePointer`); the date-picker / time-dial parts have no app source to inject
+  into. Network simulation is not part of this change.
+
+- Xray: **pick on the device, generate from the pick.** Select any widget (not only
+  `defaultTargets`; `Text` included) with a checkbox in the inventory or a
+  "Select for generation" button in the badge sheet; count, clear and a
+  "3 selected" chip are visible. New **Show all widgets** toggle
+  (`XrayController.showAllWidgets`, `XrayScanner.scan(includeAllWidgets:)`) lists
+  `Text` and other non-plumbing widgets; with creation tracking only widgets the
+  app itself created are listed. **Export selection** (copy / `onShare` / save
+  `xray_selection_<timestamp>.json` next to the log files, listed in Log files):
+  `{version, generatedAt, entries[{id, widgetType, label, screen, file, line,
+  column, index, matchStrategy}]}`. The source location comes from Flutter's
+  widget creation tracking (`XraySourceLocator`); without it entries fall back
+  to screen + type + label. CLI: `xray_generate --selection <json>` injects only
+  the listed widgets (ignores the widget catalog), matches by location, else by
+  screen/type/label when unique, never guesses, and reports injected / already
+  had an id / not found / ambiguous / skipped (unsafe); `--dry-run`, idempotent,
+  const-safe (parameter defaults are skipped). Type-based generation without the
+  flag is unchanged and now documented as the fallback. New API:
+  `XrayController.pick/unpick/togglePick/clearPicks/picks/exportSelection`,
+  `XrayPick`, `XraySelectionDocument`, `DevtoolsLogger.saveTextFile` /
+  `saveXraySelection`. New `DevtoolsStrings` getters (en + id).
+- Logs: optional rotating **file persistence** (`LogsConfig.enableFileLog`,
+  `logDirectory`, `maxFileSizeBytes`, `maxFiles`, `fileLogLevel`) via the new
+  `path_provider` dependency. Batched async writes on one open handle, flushed
+  on pause / detach and on error entries; a failing write turns it off with one
+  warning. **Crash report**: `Devtools.buildReport()` plus Share / Copy / Save
+  report and a Log files page in the Logs screen. **Pretty console**
+  (`prettyConsole`, `ansiColors`, pure `LogConsoleFormatter`). Bloc / Riverpod
+  helpers (`Devtools.logBloc*`, `Devtools.logRiverpod*`, `DevtoolsEventFormatter`)
+  with README observers; no new dependency for them.
+- Values: shared `DevtoolsValueFormatter` (toJson / toMap / enum / toString,
+  cycle and size guards, opaque-type hint) and italic `// Type` hints
+  (`DevtoolsConfig.showValueTypes`, toggle button on the Router / Network / Logs
+  pages) for route args / extra / params, JSON bodies, headers and log errors.
+  Copies never contain the hints.
+- Release / disabled: one resolved `Devtools.enabled` (`Devtools.init`,
+  `Devtools.activate`, `DevtoolsConfig.allowInRelease`). When off, the wrapper
+  returns the child before doing any work and every API, the Dio interceptor, the
+  http client and the navigator observer are cheap pass-throughs. README now has
+  Install / Uninstall sections and the honest release-cost note.
+- Efficiency: fixed-size circular `RingBuffer` with a no-copy `view`; the
+  floating menu listens to `hasFailures` / `hasErrors` booleans instead of whole
+  stores; network and route data stored raw and formatted lazily (memoized per
+  entry), bodies capped with the real size kept, `NetworkEntry.requestBody` /
+  `responseBody` are lazy; `DevtoolsTheme` (and its parts) has value equality;
+  the overlay and badge layer sit in `RepaintBoundary`s. Internal behaviour
+  change: `NetworkStore.failedCount` and `DevtoolsLogger.errorCount` are
+  incremental counters.
+
+- Router inspector (5th tool, `DevtoolsTool.router`): `DevtoolsNavigatorObserver`
+  records push / pop / replace / remove into a live stack and a capped history
+  (`RouterInspectorConfig.maxHistory`). Page with Stack and History sections
+  (filter by event type, search names / param values), route detail with path
+  params, query params, arguments / extra as pretty JSON and copy actions.
+  go_router / auto_route are optional and duck-typed: built-in heuristics plus
+  `RouterInspectorConfig.stateExtractor` and `RouteDetails.fromState`. New
+  `DevtoolsConfig.router`, `Devtools.router`, `RouterStore`, `RouteEntry`,
+  `RouteFilter`, `RouteParser`, en + id strings.
+- Radial menu: 5 items; arcs with many items on a narrow sweep (corners) grow
+  their radius so icons never overlap.
+- Menu notifications are now a plain red dot (no number) on the Network / Logs
+  icons and the main button. `showBadgeCounts` keeps its name and toggles the
+  dot. When the Xray green dot shares an icon with the red dot, it moves to the
+  bottom-right.
+
 - Theming: new `DevtoolsTheme` design tokens (colors, semantic status / method /
   level colors, type scale, spacing, radius, sizes), `DevtoolsTheme.light()`,
   `DevtoolsTheme.fromMaterialTheme`, `DevtoolsThemeScope` and
