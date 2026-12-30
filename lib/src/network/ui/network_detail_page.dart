@@ -8,11 +8,24 @@ import '../../core/value_formatter.dart';
 import '../curl_builder.dart';
 import '../network_entry.dart';
 import '../network_store.dart';
+import '../sim/sim_endpoint.dart';
 import '../sim/ui/sim_pills.dart';
+import '../sim/ui/sim_rule_editor.dart';
 
 /// Detail of one request: overview, request and response tabs.
 class NetworkDetailPage extends StatelessWidget {
   const NetworkDetailPage({super.key, required this.entry, required this.store});
+
+  /// Opens the endpoint rule editor with this request's method and URL already
+  /// filled in, and keeps whatever comes back.
+  Future<void> _simulate(BuildContext context) async {
+    final rule = await showSimRuleEditor(
+      context,
+      suggestedPattern: SimMatcher.patternFor(entry.uri),
+      suggestedMethod: entry.method,
+    );
+    if (rule != null) store.sim.addEndpointRule(rule);
+  }
 
   final NetworkEntry entry;
   final NetworkStore store;
@@ -37,6 +50,14 @@ class NetworkDetailPage extends StatelessWidget {
               tooltip: s.copyUrl,
               icon: Icons.link,
               onPressed: () => UiUtils.copy(context, entry.uri.toString(), s.urlCopied),
+            ),
+            // Rules are meant to be made from a request that was just seen,
+            // not typed from scratch on a phone keyboard.
+            DevtoolsIconButton(
+              key: const ValueKey<String>('devtools_network_simulate'),
+              tooltip: s.simSimulateThis,
+              icon: Icons.network_check,
+              onPressed: () => _simulate(context),
             ),
           ],
           bottom: PreferredSize(

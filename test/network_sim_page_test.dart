@@ -371,4 +371,54 @@ void main() {
       expect(find.text(const DevtoolsStringsEn().simRulesEmpty), findsOneWidget);
     });
   });
+
+  group('simulate an endpoint from a request', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('the detail page opens the editor filled in from the request', (tester) async {
+      tall(tester);
+      Devtools.init();
+      final dio = Dio()
+        ..httpClientAdapter = _OkAdapter()
+        ..interceptors.add(DevtoolsDioInterceptor());
+      await tester.runAsync(() async {
+        try {
+          await dio.get<dynamic>('https://api.test/api/users/42?x=1');
+        } on DioException catch (_) {}
+      });
+      final entry = Devtools.network.entries.single;
+
+      await tester.pumpWidget(_host(NetworkDetailPage(entry: entry, store: Devtools.network)));
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_network_simulate')));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey<String>('devtools_sim_rule_pattern')))
+            .controller!
+            .text,
+        'api.test/api/users/42',
+        reason: 'the query string is not part of a pattern',
+      );
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey<String>('devtools_sim_rule_method')))
+            .controller!
+            .text,
+        'GET',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
+      await tester.pumpAndSettle();
+      expect(
+        Devtools.network.sim.endpointRules.single.matcher.pattern,
+        'api.test/api/users/42',
+      );
+      dio.close();
+    });
+  });
 }
