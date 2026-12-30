@@ -136,13 +136,22 @@ class XraySelectionMatcher {
         }
         if (pool.isEmpty) {
           final dynamicLabel = entry.label != null;
+          // No location and a label to match: in an app that translates its
+          // labels the text never appears as a literal, so this fallback cannot
+          // succeed however the source is written. Say that, rather than
+          // letting it read as "the widget is missing".
+          final runtimeLabel = dynamicLabel && !entry.hasLocation;
           outcomes.add(
             _out(
               entry,
               XrayMatchStatus.notFound,
               '${note == null ? '' : '$note; '}no $type'
               '${dynamicLabel ? " with label '${entry.label}' (as a string literal)" : ''}'
-              ' found in source',
+              ' found in source'
+              '${runtimeLabel ? '. The label may be built at runtime (i18n, string'
+                        ' interpolation), and then it is never a literal: pick a widget your'
+                        ' own project created, or re-export from a debug build with'
+                        ' --track-widget-creation so the exact location travels with it' : ''}',
             ),
           );
           continue;

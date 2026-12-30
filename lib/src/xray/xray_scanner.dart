@@ -201,6 +201,18 @@ class XrayScanner {
           anchorType = a.$2;
         }
       }
+      // A control a package built around app code (the GestureDetector inside a
+      // design-system button): nothing below it belongs to the app, so anchor on
+      // the nearest widget above that the app itself wrote. That call site is the
+      // only thing in app source an id can be injected into. Tooltip bubbles are
+      // anchored by _anchorBubbles instead, by message.
+      if (source == null && XraySourceLocator.isAvailable && type != 'TooltipBubble') {
+        final a = _ancestorAnchor(el);
+        if (a != null) {
+          source = a.$1;
+          anchorType = a.$2;
+        }
+      }
       raw.add(
         _Raw(
           el.hashCode,
@@ -545,6 +557,32 @@ class XrayScanner {
     }
 
     el.visitChildren((c) => walk(c, 0));
+    return found;
+  }
+
+  /// How far up [_ancestorAnchor] looks. A package component wraps the control
+  /// it exposes in several widgets of its own, so this reaches further than the
+  /// tooltip walk below; past this distance the nearest app widget is no longer
+  /// the component but the page around it, which would be a wrong anchor.
+  static const int _ancestorAnchorHops = 16;
+
+  /// Nearest widget above [el] that the app itself wrote, with its location and
+  /// type: the `AppButton(...)` call around a package-built `GestureDetector`.
+  /// Private types are skipped - the CLI needs a constructor call it can find.
+  static (XraySourceLocation, String)? _ancestorAnchor(Element el) {
+    (XraySourceLocation, String)? found;
+    var hops = 0;
+    el.visitAncestorElements((a) {
+      final loc = XraySourceLocator.of(a);
+      if (loc != null) {
+        final t = XrayCatalog.normalize(a.widget.runtimeType.toString());
+        if (t.isNotEmpty && !t.startsWith('_')) {
+          found = (loc, t);
+          return false;
+        }
+      }
+      return ++hops < _ancestorAnchorHops;
+    });
     return found;
   }
 

@@ -197,6 +197,7 @@ abstract class DevtoolsStrings {
   String get xrayLocateBack;
   String get xrayA11yHint;
   String get xrayLocateOnlyHint;
+  String xraySelectionNoSource(int count);
   String get xrayLocateScrolledOut;
   String get xrayLocateScrollTo;
   String get xrayLocateSelect;
@@ -611,6 +612,9 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   @override
   String get xrayLocateOnlyHint =>
       'Locate only: no widget in your source maps to it, so an id cannot be injected';
+  @override
+  String xraySelectionNoSource(int count) =>
+      '$count without a source location - the generator may not find ${count == 1 ? 'it' : 'them'}';
   @override
   String get xrayLocateScrolledOut =>
       'This widget is scrolled out of a list, so it is not built right now and cannot be highlighted. Scroll to it, or scroll back by hand and Rescan.';
@@ -1231,6 +1235,9 @@ class DevtoolsStringsId extends DevtoolsStrings {
   @override
   String get xrayLocateOnlyHint =>
       'Hanya bisa dilokasikan: tidak ada widget di source Anda yang cocok, jadi id tidak bisa disuntikkan';
+  @override
+  String xraySelectionNoSource(int count) =>
+      '$count tanpa lokasi sumber - generator mungkin tidak menemukannya';
   @override
   String get xrayLocateScrolledOut =>
       'Widget ini tergulir keluar dari daftar sehingga sedang tidak dibangun dan tidak bisa disorot. Gulir ke sana, atau gulir kembali manual lalu Pindai ulang.';

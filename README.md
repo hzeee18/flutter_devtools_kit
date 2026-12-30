@@ -678,6 +678,40 @@ Same const rules as below; in addition, a call used as a **parameter default**
 a `Text` *by type* (a field declared `final Text title`) will not compile after
 wrapping: `flutter analyze` after generating, and review the diff.
 
+### Widgets your design system built
+
+A control inside a package component (the `GestureDetector` inside a
+`AppButton`) has its creation location in the package, not in your app, so there
+is nothing in your source to put an id on. Xray walks up to the nearest widget
+**you** wrote and reports that call site instead, so the entry reads
+`AppButton` with your file and line, and the CLI injects there —
+`Semantics(identifier: ...)` wraps the component from outside, or `--mode key`
+puts a `key:` on it. Both are usable by Appium, Maestro and Patrol.
+
+Two things follow from this:
+
+- The id lands on the component's call, not on the inner control you tapped. If
+  several controls of one component are picked, they resolve to the same call
+  and the export keeps one entry.
+- **Register your components** in `XrayConfig.customTargetWidgets` when you
+  can. A registered component is listed in its own right, with its own
+  location, label and index — a better entry than any anchor. Anchoring is what
+  makes the default behaviour right for components nobody registered.
+
+  ```dart
+  DevtoolsConfig(
+    xray: XrayConfig(customTargetWidgets: {'AppButton', 'AppTextField', 'AppCard'}),
+  )
+  ```
+
+When no widget of yours is found above the control either, the entry carries no
+location. The Xray page says so while you pick — the export bar reports how
+many selected entries have no source location — rather than letting the CLI
+fail later. Such an entry can only be matched by `screen + type + label`, and
+if your app translates its labels, the label is never a string literal in
+source, so that cannot match: pick a widget your own project created, or
+re-export from a debug build with `--track-widget-creation`.
+
 ### Show on screen, rename, naming template
 
 - **Show on screen** (target icon on a row, or in the badge sheet): the app is dimmed

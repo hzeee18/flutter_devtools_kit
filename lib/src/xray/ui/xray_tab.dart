@@ -321,8 +321,16 @@ class _NodeTile extends StatelessWidget {
                 style: t.label.copyWith(color: t.info),
               ),
             )
-          else if (node.locateOnly)
-            Text(s.xrayLocateOnlyHint, style: t.label.copyWith(color: t.textMuted)),
+          // Nothing in app source points at this one. A framework-built widget
+          // without an accessibility label used to show nothing at all here.
+          else if (node.locateOnly || node.frameworkInternal)
+            Text(
+              s.xrayLocateOnlyHint,
+              key: ValueKey<String>('devtools_xray_no_source_${node.uid}'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: t.label.copyWith(color: t.textMuted),
+            ),
         ],
       ),
     );
@@ -386,15 +394,31 @@ class _SelectionBar extends StatelessWidget {
             ],
           ),
         );
+    final noSource = controller.picks.where((p) => !p.hasLocation).length;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: t.spacing.md, vertical: t.spacing.xs),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              s.xraySelectedCount(controller.pickCount),
-              key: const ValueKey<String>('devtools_xray_pick_count'),
-              style: t.title.copyWith(fontWeight: FontWeight.w700),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.xraySelectedCount(controller.pickCount),
+                  key: const ValueKey<String>('devtools_xray_pick_count'),
+                  style: t.title.copyWith(fontWeight: FontWeight.w700),
+                ),
+                // Warn before the export, not after the CLI has run.
+                if (noSource > 0)
+                  Text(
+                    s.xraySelectionNoSource(noSource),
+                    key: const ValueKey<String>('devtools_xray_pick_no_source'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.label.copyWith(color: t.warning),
+                  ),
+              ],
             ),
           ),
           TextButton(
