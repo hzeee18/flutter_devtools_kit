@@ -347,6 +347,35 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
+    testWidgets('backspace deletes in a devtools text field', (tester) async {
+      // The kit sits above MaterialApp with its own Overlay and Navigator, so
+      // it does not inherit the text-editing shortcuts and actions WidgetsApp
+      // installs. Typing reaches the field through the IME either way;
+      // Backspace is a key event and needs those bindings.
+      await tester.pumpWidget(app());
+      await tester.pump();
+      await openTool(tester, 'logs');
+
+      final search = find.byKey(const ValueKey<String>('devtools_logs_search'));
+      expect(search, findsOneWidget);
+      await tester.tap(search);
+      await tester.pump();
+      await tester.enterText(search, 'abc');
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<EditableText>(find.descendant(of: search, matching: find.byType(EditableText)))
+            .controller
+            .text,
+        'ab',
+        reason: 'backspace must delete inside the devtools overlay too',
+      );
+    });
+
     testWidgets('Logs item opens the Logs screen and shows entries', (tester) async {
       await tester.pumpWidget(app());
       await tester.pump();

@@ -35,6 +35,20 @@ class _DevtoolsHudState extends State<DevtoolsHud> {
     final s = DevtoolsStrings.of(context);
     final t = DevtoolsTheme.of(context);
     final safe = MediaQuery.paddingOf(context);
+    // The kit is mounted ABOVE MaterialApp, so nothing here inherits the
+    // shortcuts and actions WidgetsApp installs. Text fields still receive
+    // typing, because that arrives through the IME as editing values, but
+    // every key-driven edit — Backspace above all — is an Intent with no
+    // Action to run, and silently does nothing. Re-install the defaults.
+    return Shortcuts(
+      shortcuts: WidgetsApp.defaultShortcuts,
+      child: DefaultTextEditingShortcuts(
+        child: Actions(actions: WidgetsApp.defaultActions, child: _buildHud(context, s, t, safe)),
+      ),
+    );
+  }
+
+  Widget _buildHud(BuildContext context, DevtoolsStrings s, DevtoolsTheme t, EdgeInsets safe) {
     return ListenableBuilder(
       // The HUD only cares about "is there anything red?" (a flag that flips
       // rarely), not about every captured entry, plus the Xray state.

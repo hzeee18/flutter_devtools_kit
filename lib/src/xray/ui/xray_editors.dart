@@ -83,12 +83,11 @@ class _XrayRenameDialogState extends State<XrayRenameDialog> {
             key: const ValueKey<String>('devtools_xray_rename_field'),
             controller: _text,
             autofocus: true,
-            // `autocorrect: false` is what keeps snake_case from being rewritten.
-            // `enableSuggestions: false` is deliberately NOT set: it makes Flutter
-            // ask Android for NO_SUGGESTIONS, and Gboard then swallows backspace
-            // in this field (flutter#107969). Suggestions only apply when tapped,
-            // so leaving them on costs nothing here.
+            // An id is snake_case: autocorrect must not rewrite it, and word
+            // suggestions are noise. (Backspace failing in these fields was a
+            // missing Actions/Shortcuts scope in the HUD, not this flag.)
             autocorrect: false,
+            enableSuggestions: false,
             inputFormatters: const <TextInputFormatter>[],
             style: t.code,
             decoration: InputDecoration(labelText: s.xrayRenameField),
@@ -198,7 +197,8 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
             TextField(
               key: const ValueKey<String>('devtools_xray_naming_field'),
               controller: _text,
-              autocorrect: false, // see the rename field: no enableSuggestions here
+              autocorrect: false,
+              enableSuggestions: false,
               style: t.code,
               decoration: InputDecoration(labelText: s.xrayNamingField),
               onChanged: (_) => setState(() {}),

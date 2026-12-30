@@ -35,9 +35,16 @@
 - Logs: an entry clipped by line wrapping can now always be expanded. The
   affordance used to be guessed from the character count, so a short message
   that wrapped past three lines was cut with no way to open it.
+- **Backspace works in every devtools text field.** The kit mounts above
+  `MaterialApp` with its own `Overlay` and `Navigator`, so nothing inside it
+  inherited the shortcuts and actions `WidgetsApp` installs. Typing arrived
+  through the IME and worked; Backspace is a key event, had no Action bound to
+  it, and silently did nothing — in search fields, the Xray Custom ID and
+  Naming dialogs, and the simulation rule editor alike. The HUD now re-installs
+  `WidgetsApp.defaultShortcuts`, `DefaultTextEditingShortcuts` and
+  `WidgetsApp.defaultActions`.
 - Xray: the locate highlight keeps pulsing instead of freezing after its entry
-  animation, and the Custom ID and Naming fields no longer lose backspace on
-  Android keyboards.
+  animation,.
 - Xray: the radial menu steps away from a screen edge while open, so six items
   sit on a full ring (~72px) instead of a wide arc (~139px).
 
