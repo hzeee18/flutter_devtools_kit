@@ -10,7 +10,10 @@ void main() {
     expect(DevtoolsDioInterceptor(), isNotNull);
     expect(DevtoolsHttpClient, isNotNull);
     expect(DbLens.registry, isNotNull);
-    expect(DevtoolsTool.values, hasLength(4));
+    expect(DevtoolsTool.values, hasLength(6));
+    expect(Devtools.router, isA<RouterStore>());
+    expect(DevtoolsNavigatorObserver, isNotNull);
+    expect(const RouterInspectorConfig().maxHistory, 200);
   });
 
   test('Devtools.isActive honours enabled, release and allowInRelease', () {

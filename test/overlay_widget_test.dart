@@ -45,6 +45,12 @@ Future<void> expand(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> collapse(WidgetTester tester) async {
+  await tester.tap(find.byKey(mainKey));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 /// Records what is written to the system clipboard.
 List<String> mockClipboard(WidgetTester tester) {
   final copied = <String>[];
@@ -146,21 +152,22 @@ void main() {
   });
 
   group('radial menu', () {
-    testWidgets('tap expands to 4 labelled items, scrim tap collapses', (tester) async {
+    testWidgets('tap expands to 5 labelled items, scrim tap collapses', (tester) async {
       await tester.pumpWidget(app());
       await tester.pump();
-      for (final id in <String>['network', 'logs', 'db', 'xray']) {
+      for (final id in <String>['network', 'logs', 'db', 'xray', 'router']) {
         expect(find.byKey(itemKey(id)), findsNothing, reason: 'collapsed at start');
       }
 
       await expand(tester);
-      for (final id in <String>['network', 'logs', 'db', 'xray']) {
+      for (final id in <String>['network', 'logs', 'db', 'xray', 'router']) {
         expect(find.byKey(itemKey(id)), findsOneWidget, reason: '$id visible');
       }
       expect(find.byTooltip('Network'), findsOneWidget);
       expect(find.byTooltip('Logs'), findsOneWidget);
       expect(find.byTooltip('DB'), findsOneWidget);
       expect(find.byTooltip(RegExp('^Xray')), findsOneWidget);
+      expect(find.byTooltip('Router'), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5)); // empty area = scrim
       await tester.pump();
@@ -185,7 +192,7 @@ void main() {
       await tester.pump();
       await expand(tester);
       final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      for (final id in <String>['network', 'logs', 'db', 'xray']) {
+      for (final id in <String>['network', 'logs', 'db', 'xray', 'router']) {
         final rect = tester.getRect(find.byKey(itemKey(id)));
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(screen.width));
@@ -216,7 +223,7 @@ void main() {
       // Expanding in the middle surrounds the button; everything on screen.
       await expand(tester);
       final rects = <Rect>[
-        for (final id in <String>['network', 'logs', 'db', 'xray'])
+        for (final id in <String>['network', 'logs', 'db', 'xray', 'router'])
           tester.getRect(find.byKey(itemKey(id))),
       ];
       for (final r in rects) {
@@ -240,7 +247,7 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(screen.width + 0.01));
       expect(rect.bottom, lessThanOrEqualTo(screen.height + 0.01));
       await expand(tester);
-      for (final id in <String>['network', 'logs', 'db', 'xray']) {
+      for (final id in <String>['network', 'logs', 'db', 'xray', 'router']) {
         final r = tester.getRect(find.byKey(itemKey(id)));
         expect(r.right, lessThanOrEqualTo(screen.width));
         expect(r.bottom, lessThanOrEqualTo(screen.height));
@@ -249,11 +256,20 @@ void main() {
       }
     });
 
-    testWidgets('badge counts: failed requests on Network, errors on Logs', (tester) async {
+    testWidgets('red dot (no number): failed requests only; Logs has no dot', (tester) async {
+      const networkDot = ValueKey<String>('devtools_error_dot_network');
+      const logsDot = ValueKey<String>('devtools_error_dot_logs');
       await tester.pumpWidget(app());
       await tester.pump();
+
+      // Logs always have entries, so an error there must not raise a dot.
       Devtools.logger.error('boom');
       Devtools.logger.error('boom 2');
+      await tester.pump();
+      await expand(tester);
+      expect(find.byKey(logsDot), findsNothing);
+      await collapse(tester);
+
       final e = Devtools.network.begin(
         source: NetworkSource.io,
         method: 'GET',
@@ -261,24 +277,64 @@ void main() {
       )!;
       Devtools.network.complete(e, statusCode: 500);
       await tester.pump();
-      // Main button aggregates 2 errors + 1 failed request.
-      expect(
-        find.descendant(of: find.byKey(mainKey).hitTestable(), matching: find.text('3')),
-        findsNothing,
-      ); // badge is a sibling of the Material, not a child
-      expect(find.text('3'), findsOneWidget);
 
       await expand(tester);
-      expect(find.text('2'), findsOneWidget); // Logs
-      expect(find.text('1'), findsOneWidget); // Network
+      expect(find.byKey(networkDot), findsOneWidget);
+      expect(find.byKey(logsDot), findsNothing);
+      expect(find.byKey(const ValueKey<String>('devtools_error_dot_db')), findsNothing);
+      // A dot, never digits.
+      expect(find.text('3'), findsNothing);
+      expect(find.text('2'), findsNothing);
+      expect(find.text('1'), findsNothing);
+      final dot = tester.widget<Container>(
+        find.descendant(of: find.byKey(networkDot), matching: find.byType(Container)).first,
+      );
+      expect((dot.decoration! as BoxDecoration).shape, BoxShape.circle);
+      expect(
+        (dot.decoration! as BoxDecoration).color,
+        Devtools.config.theme?.error ?? DevtoolsTheme.dark.error,
+      );
     });
 
-    testWidgets('badge counts can be turned off', (tester) async {
-      await tester.pumpWidget(app(config: const DevtoolsConfig(showBadgeCounts: false)));
+    testWidgets('the main button carries one dot only: green when a tool is active', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
       await tester.pump();
+      const mainActive = ValueKey<String>('devtools_main_active_dot');
+      expect(find.byKey(mainActive), findsNothing);
+
+      // A failed request must not add a second dot to the main button.
+      final e = Devtools.network.begin(
+        source: NetworkSource.io,
+        method: 'GET',
+        uri: Uri.parse('https://a.test/x'),
+      )!;
+      Devtools.network.complete(e, statusCode: 500);
       Devtools.logger.error('boom');
       await tester.pump();
-      expect(find.text('1'), findsNothing);
+      expect(find.byKey(const ValueKey<String>('devtools_main_error_dot')), findsNothing);
+      expect(find.byKey(mainActive), findsNothing);
+
+      Devtools.xray.toggleBadges();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(mainActive), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('devtools_main_error_dot')), findsNothing);
+    });
+
+    testWidgets('the dot can be turned off', (tester) async {
+      await tester.pumpWidget(app(config: const DevtoolsConfig(showBadgeCounts: false)));
+      await tester.pump();
+      final e = Devtools.network.begin(
+        source: NetworkSource.io,
+        method: 'GET',
+        uri: Uri.parse('https://a.test/x'),
+      )!;
+      Devtools.network.complete(e, statusCode: 500);
+      await tester.pump();
+      await expand(tester);
+      expect(find.byKey(const ValueKey<String>('devtools_error_dot_network')), findsNothing);
     });
   });
 

@@ -17,6 +17,28 @@ void main() {
       expect(XrayNaming.screenName(''), 'screen');
     });
 
+    test('screenFromRoute derives the screen from a route name', () {
+      expect(XrayNaming.screenFromRoute('/shop/phones/item/42'), 'shop_phones_item');
+      expect(XrayNaming.screenFromRoute('/shop/phones/item/42?color=red'), 'shop_phones_item');
+      expect(XrayNaming.screenFromRoute('/'), 'home');
+      expect(XrayNaming.screenFromRoute('/users/:id/orders'), 'users_orders');
+      expect(XrayNaming.screenFromRoute('/a/0b1f4c2e-1111-2222-3333-444455556666'), 'a');
+      expect(XrayNaming.screenFromRoute('settings'), 'settings');
+      expect(XrayNaming.screenFromRoute('/42'), isNull);
+      expect(XrayNaming.screenFromRoute(null), isNull);
+      expect(XrayNaming.screenFromRoute('  '), isNull);
+    });
+
+    test('looksLikeScreen', () {
+      for (final n in ['LoginPage', '_HomePage', 'CheckoutScreen', 'ProfileView', 'HomeRoute']) {
+        expect(XrayNaming.looksLikeScreen(n), isTrue, reason: n);
+      }
+      for (final n in ['StretchEffect', 'Page', 'Cart', '_Section']) {
+        expect(XrayNaming.looksLikeScreen(n), isFalse, reason: n);
+      }
+      expect(XrayNaming.screenName('_HomePageState'), 'home_page');
+    });
+
     test('buildId uses label, falls back to index, caps label length', () {
       expect(
         XrayNaming.buildId(screen: 'LoginPage', widgetType: 'ElevatedButton', label: 'Sign in'),

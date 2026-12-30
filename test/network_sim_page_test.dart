@@ -1,0 +1,180 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
+import 'package:flutter_devtools_kit/src/network/sim/sim_input.dart';
+import 'package:flutter_devtools_kit/src/network/sim/ui/network_sim_tab.dart';
+import 'package:flutter_devtools_kit/src/network/ui/network_detail_page.dart';
+import 'package:flutter_devtools_kit/src/network/ui/network_tab.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _OkAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async => ResponseBody.fromString('{}', 200);
+
+  @override
+  void close({bool force = false}) {}
+}
+
+Widget _host(Widget child, {Locale? locale}) => MaterialApp(
+  home: DevtoolsThemeScope(
+    theme: DevtoolsTheme.dark,
+    child: DevtoolsStringsScope(
+      strings: DevtoolsStrings.forLocale(locale),
+      child: Scaffold(body: child),
+    ),
+  ),
+);
+
+String _summary(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey<String>('devtools_sim_summary'))).data!;
+
+void main() {
+  setUp(Devtools.reset);
+  tearDown(Devtools.reset);
+
+  group('SimInput', () {
+    test('json: blank and valid pass, invalid gives a one-line message', () {
+      expect(SimInput.jsonError(''), isNull);
+      expect(SimInput.jsonError('{"a":[1,2]}'), isNull);
+      final err = SimInput.jsonError('{"a": ');
+      expect(err, isNotNull);
+      expect(err!.contains('\n'), isFalse);
+    });
+
+    test('headers parse Name: value lines and flag the first bad one', () {
+      final ok = SimInput.parseHeaders('X-A: 1\n\nContent-Type: text/plain; charset=utf-8');
+      expect(ok.badLine, isNull);
+      expect(ok.headers, {'X-A': '1', 'Content-Type': 'text/plain; charset=utf-8'});
+      expect(SimInput.parseHeaders('X-A: 1\nnonsense').badLine, 'nonsense');
+    });
+
+    test('status must be 100..599', () {
+      expect(SimInput.parseStatus('404'), 404);
+      expect(SimInput.parseStatus('99'), isNull);
+      expect(SimInput.parseStatus('600'), isNull);
+      expect(SimInput.parseStatus('abc'), isNull);
+    });
+  });
+
+  group('page', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('everything below the master switch is inert while off', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore();
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      expect(find.byKey(const ValueKey<String>('devtools_sim_banner')), findsNothing);
+      expect(_summary(tester), 'Simulation is off. Requests are untouched.');
+      await tester.tap(
+        find.byKey(const ValueKey<String>('devtools_sim_offline')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(s.rules.offline, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_master')));
+      await tester.pump();
+      expect(s.enabled, isTrue);
+      expect(s.active.value, isTrue);
+      expect(find.byKey(const ValueKey<String>('devtools_sim_banner')), findsOneWidget);
+      expect(_summary(tester), 'On, but no rule is enabled.');
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_offline')));
+      await tester.pump();
+      expect(s.rules.offline, isTrue);
+      expect(_summary(tester), 'Offline');
+    });
+
+    testWidgets('presets, error status chips and the summary line', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_preset_2g')));
+      await tester.pump();
+      expect(s.rules.delay.enabled, isTrue);
+      expect(s.rules.delay.delay, SimDelayRule.twoG.delay);
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_error_switch')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_error_status_429')));
+      await tester.pump();
+      expect(s.rules.error.statusCode, 429);
+      expect(_summary(tester), 'Delay 3500 ms ± 1000  ·  Forced 429');
+
+      // Mock cannot be on together with a forced error.
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_mock_switch')));
+      await tester.pump();
+      expect(s.rules.mock.enabled, isTrue);
+      expect(s.rules.error.enabled, isFalse);
+    });
+
+    testWidgets('custom delay field updates the rule', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.enterText(find.byKey(const ValueKey<String>('devtools_sim_delay_ms')), '750');
+      await tester.enterText(find.byKey(const ValueKey<String>('devtools_sim_jitter_ms')), '100');
+      await tester.pump();
+      expect(s.rules.delay.delay, const Duration(milliseconds: 750));
+      expect(s.rules.delay.jitter, const Duration(milliseconds: 100));
+    });
+
+    testWidgets('mock JSON is validated; invalid text is not applied', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      final body = find.byKey(const ValueKey<String>('devtools_sim_mock_body'));
+      await tester.enterText(body, '{"a": 1}');
+      await tester.pump();
+      expect(s.rules.mock.body, '{"a": 1}');
+      expect(find.byKey(const ValueKey<String>('devtools_sim_json_ok')), findsOneWidget);
+
+      await tester.enterText(body, '{"a": ');
+      await tester.pump();
+      expect(s.rules.mock.body, '{"a": 1}'); // last valid text stays
+      expect(find.textContaining('Invalid JSON'), findsOneWidget);
+      expect(find.textContaining('Not applied'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('devtools_sim_json_ok')), findsNothing);
+    });
+
+    testWidgets('Indonesian strings', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(
+        _host(NetworkSimTab(store: NetworkSimStore()), locale: const Locale('id')),
+      );
+      expect(find.text('Simulasi jaringan'), findsOneWidget);
+    });
+
+    testWidgets('network row and detail mark simulated requests', (tester) async {
+      tall(tester);
+      Devtools.init();
+      Devtools.networkSim
+        ..update(const SimRules(error: SimErrorRule(enabled: true, statusCode: 500)))
+        ..setEnabled(true);
+      final dio = Dio()
+        ..httpClientAdapter = _OkAdapter()
+        ..interceptors.add(DevtoolsDioInterceptor());
+      await tester.runAsync(() async {
+        try {
+          await dio.get<dynamic>('https://api.test/users');
+        } on DioException catch (_) {}
+      });
+      final entry = Devtools.network.entries.single;
+
+      await tester.pumpWidget(_host(NetworkTab(store: Devtools.network)));
+      expect(find.text('SIM forced 500'), findsOneWidget);
+
+      await tester.pumpWidget(_host(NetworkDetailPage(entry: entry, store: Devtools.network)));
+      expect(find.byKey(const ValueKey<String>('devtools_network_sim_note')), findsOneWidget);
+      expect(find.text('SIM forced 500'), findsOneWidget);
+      dio.close();
+    });
+  });
+}

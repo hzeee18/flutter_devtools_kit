@@ -38,6 +38,7 @@ Future<void> _openTool(WidgetTester tester, String id) async {
 }
 
 void main() {
+  rowSplashTests();
   setUp(Devtools.reset);
   tearDown(Devtools.reset);
 
@@ -263,5 +264,38 @@ void main() {
       expect(c.locale, isNull);
       expect(c.strings, isNull);
     });
+  });
+}
+
+void rowSplashTests() {
+  testWidgets('DevtoolsListRow: flat feedback, no ripple/sparkle, taps still fire', (tester) async {
+    var taps = 0, longs = 0;
+    final theme = DevtoolsTheme.resolveDefault();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme.toMaterialTheme(),
+        home: DevtoolsThemeScope(
+          theme: theme,
+          child: Scaffold(
+            body: DevtoolsListRow(
+              onTap: () => taps++,
+              onLongPress: () => longs++,
+              child: const SizedBox(height: 300, child: Text('row')),
+            ),
+          ),
+        ),
+      ),
+    );
+    final ctx = tester.element(find.byType(DevtoolsListRow));
+    expect(Theme.of(ctx).splashFactory, same(NoSplash.splashFactory));
+    expect(
+      tester.widget<InkWell>(find.byType(InkWell)).splashFactory,
+      same(NoSplash.splashFactory),
+    );
+    await tester.tap(find.text('row'));
+    await tester.longPress(find.text('row'));
+    await tester.pump();
+    expect(taps, 1);
+    expect(longs, 1);
   });
 }
