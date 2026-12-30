@@ -5,7 +5,9 @@ import '../../../core/devtools_theme.dart';
 import '../../../core/ui/ui.dart';
 import '../network_sim_store.dart';
 import '../sim_rules.dart';
+import '../sim_endpoint.dart';
 import 'sim_effect_editor.dart';
+import 'sim_rule_editor.dart';
 
 /// Network Simulation page: a master switch and the global rules (offline,
 /// delay, forced error, mock response). Everything below the switch is
@@ -50,6 +52,112 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
     return parts.isEmpty ? s.simSummaryNone : parts.join('  ·  ');
   }
 
+  Future<void> _addRule() async {
+    final rule = await showSimRuleEditor(context);
+    if (rule != null) _store.addEndpointRule(rule);
+  }
+
+  Future<void> _editRule(int index) async {
+    final rule = await showSimRuleEditor(context, initial: _store.endpointRules[index]);
+    if (rule != null) _store.updateEndpointRule(index, rule);
+  }
+
+  /// The rules, in the order they are tried. Order is the whole semantics here,
+  /// so it is shown as a list with explicit move buttons rather than anything
+  /// that hides which one comes first.
+  Widget _buildRules(DevtoolsStrings s, DevtoolsTheme t) {
+    final rules = _store.endpointRules;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(t.spacing.md, t.spacing.sm, t.spacing.md, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(s.simRulesTitle, style: t.body.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              TextButton.icon(
+                key: const ValueKey<String>('devtools_sim_add_rule'),
+                onPressed: _addRule,
+                icon: Icon(Icons.add, size: t.sizes.iconMd),
+                label: Text(s.simAddRule),
+              ),
+            ],
+          ),
+        ),
+        if (rules.isEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(t.spacing.md, 0, t.spacing.md, t.spacing.sm),
+            child: Text(s.simRulesEmpty, style: t.label.copyWith(color: t.textMuted)),
+          ),
+        for (var i = 0; i < rules.length; i++) _ruleRow(s, t, rules, i),
+      ],
+    );
+  }
+
+  Widget _ruleRow(DevtoolsStrings s, DevtoolsTheme t, List<SimEndpointRule> rules, int i) {
+    final rule = rules[i];
+    return DevtoolsListRow(
+      key: ValueKey<String>('devtools_sim_rule_row_$i'),
+      onTap: () => _editRule(i),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${rule.matcher.method} ${rule.matcher.pattern}', style: t.code),
+                Text(_ruleSummary(s, rule), style: t.label.copyWith(color: t.textMuted)),
+              ],
+            ),
+          ),
+          DevtoolsIconButton(
+            key: ValueKey<String>('devtools_sim_rule_up_$i'),
+            tooltip: s.simRuleMoveUp,
+            icon: Icons.arrow_upward,
+            onPressed: i == 0 ? null : () => _store.moveEndpointRule(i, i - 1),
+          ),
+          DevtoolsIconButton(
+            key: ValueKey<String>('devtools_sim_rule_down_$i'),
+            tooltip: s.simRuleMoveDown,
+            icon: Icons.arrow_downward,
+            onPressed: i == rules.length - 1 ? null : () => _store.moveEndpointRule(i, i + 1),
+          ),
+          DevtoolsIconButton(
+            key: ValueKey<String>('devtools_sim_rule_delete_$i'),
+            tooltip: s.simRuleDelete,
+            icon: Icons.delete_outline,
+            onPressed: () => _store.removeEndpointRule(i),
+          ),
+          Switch(
+            key: ValueKey<String>('devtools_sim_rule_switch_$i'),
+            value: rule.enabled,
+            onChanged: (v) => _store.updateEndpointRule(i, rule.copyWith(enabled: v)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One line saying what the rule does, so the list is readable without
+  /// opening every row.
+  String _ruleSummary(DevtoolsStrings s, SimEndpointRule rule) {
+    final r = rule.rules;
+    final parts = <String>[
+      if (r.delay.enabled && !(r.effect == SimEffect.fail && r.offline))
+        s.simSummaryDelay(r.delay.delay.inMilliseconds, r.delay.jitter.inMilliseconds),
+      if (r.effect == SimEffect.fail)
+        if (r.failure == SimFailure.offline)
+          s.simSummaryOffline
+        else
+          s.simSummaryError(r.error.kind, r.error.statusCode)
+      else if (r.effect == SimEffect.respond)
+        s.simSummaryMock(r.mock.statusCode),
+    ];
+    return parts.isEmpty ? s.simPassThrough : parts.join('  ·  ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = DevtoolsStrings.of(context);
@@ -86,6 +194,21 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _buildRules(s, t),
+                    const DevtoolsDivider(),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(t.spacing.md, t.spacing.sm, t.spacing.md, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.simGlobalTitle,
+                            style: t.body.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(s.simGlobalHint, style: t.label.copyWith(color: t.textMuted)),
+                        ],
+                      ),
+                    ),
                     SimEffectEditor(
                       key: ValueKey<String>('devtools_sim_global_$_resetToken'),
                       rules: r,

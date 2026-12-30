@@ -302,4 +302,73 @@ void main() {
       expect(saved, isNull);
     });
   });
+
+  group('endpoint rules on the Simulation page', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('a rule can be added, toggled off, reordered and deleted', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_add_rule')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('devtools_sim_rule_pattern')),
+        '*/users',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
+      await tester.pumpAndSettle();
+      expect(s.endpointRules.single.matcher.pattern, '*/users');
+      expect(find.textContaining('*/users'), findsWidgets);
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_switch_0')));
+      await tester.pump();
+      expect(s.endpointRules.single.enabled, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_delete_0')));
+      await tester.pump();
+      expect(s.endpointRules, isEmpty);
+    });
+
+    testWidgets('moving a rule up changes which one wins', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/a'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 201)),
+        ),
+      );
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/a'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 500)),
+        ),
+      );
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_up_1')));
+      await tester.pump();
+      expect(s.endpointRules.first.rules.mock.statusCode, 500);
+    });
+
+    testWidgets('the global section says it only covers what no rule claimed', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      expect(find.text(const DevtoolsStringsEn().simGlobalHint), findsOneWidget);
+    });
+
+    testWidgets('with no rules the page says the settings cover everything', (tester) async {
+      tall(tester);
+      await tester.pumpWidget(_host(NetworkSimTab(store: NetworkSimStore()..setEnabled(true))));
+      expect(find.text(const DevtoolsStringsEn().simRulesEmpty), findsOneWidget);
+    });
+  });
 }

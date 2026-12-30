@@ -299,6 +299,14 @@ abstract class DevtoolsStrings {
   String get simDelayIgnored;
   String get simIdleBanner;
   String simMatched(String pattern);
+  String get simRulesTitle;
+  String get simRulesEmpty;
+  String get simAddRule;
+  String get simGlobalTitle;
+  String get simGlobalHint;
+  String get simRuleDelete;
+  String get simRuleMoveUp;
+  String get simRuleMoveDown;
   String get simRuleTitle;
   String get simRulePattern;
   String get simRulePatternHint;
@@ -830,6 +838,22 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
   @override
   String simMatched(String pattern) => 'matched $pattern';
+  @override
+  String get simRulesTitle => 'Endpoint rules';
+  @override
+  String get simRulesEmpty => 'No endpoint rules. The settings below apply to every request.';
+  @override
+  String get simAddRule => 'Add rule';
+  @override
+  String get simGlobalTitle => 'Everything else';
+  @override
+  String get simGlobalHint => 'Used when no rule above matches.';
+  @override
+  String get simRuleDelete => 'Delete rule';
+  @override
+  String get simRuleMoveUp => 'Move up';
+  @override
+  String get simRuleMoveDown => 'Move down';
   @override
   String get simRuleTitle => 'Endpoint rule';
   @override
@@ -1407,6 +1431,23 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
   @override
   String simMatched(String pattern) => 'cocok $pattern';
+  @override
+  String get simRulesTitle => 'Aturan per endpoint';
+  @override
+  String get simRulesEmpty =>
+      'Belum ada aturan per endpoint. Setelan di bawah berlaku untuk semua request.';
+  @override
+  String get simAddRule => 'Tambah aturan';
+  @override
+  String get simGlobalTitle => 'Selain itu';
+  @override
+  String get simGlobalHint => 'Dipakai kalau tidak ada aturan di atas yang cocok.';
+  @override
+  String get simRuleDelete => 'Hapus aturan';
+  @override
+  String get simRuleMoveUp => 'Naikkan';
+  @override
+  String get simRuleMoveDown => 'Turunkan';
   @override
   String get simRuleTitle => 'Aturan endpoint';
   @override
