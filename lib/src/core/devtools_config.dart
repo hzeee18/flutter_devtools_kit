@@ -4,6 +4,7 @@ import 'dart:ui' show Locale, Offset;
 import 'package:flutter/foundation.dart';
 
 import '../logs/log_entry.dart';
+import '../network/body_mask.dart';
 import '../network/sim/sim_rules.dart';
 import '../router/route_details.dart';
 import 'devtools_strings.dart';
@@ -21,6 +22,8 @@ class NetworkConfig {
     this.maxEntries = 500,
     this.maskSensitiveHeaders = true,
     this.sensitiveHeaders = defaultSensitiveHeaders,
+    this.maskSensitiveBody = true,
+    this.sensitiveBodyKeys = BodyMask.defaultKeys,
     this.maskValue = '***',
     this.maxBodyBytes = 256 * 1024,
     this.captureDartIo = true,
@@ -38,6 +41,18 @@ class NetworkConfig {
 
   /// Ring buffer size.
   final int maxEntries;
+
+  /// Replace credential values inside JSON and form-encoded bodies with
+  /// [maskValue] before storing. On by default: a token endpoint carries its
+  /// secret in the body, and the inspector offers copy and cURL export.
+  final bool maskSensitiveBody;
+
+  /// Body keys treated as credentials, compared ignoring case, `-` and `_`.
+  final Set<String> sensitiveBodyKeys;
+
+  /// The masker these settings describe.
+  BodyMask get bodyMask =>
+      BodyMask(enabled: maskSensitiveBody, keys: sensitiveBodyKeys, maskValue: maskValue);
 
   /// Replace values of [sensitiveHeaders] with [maskValue] before storing.
   final bool maskSensitiveHeaders;

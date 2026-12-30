@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.4.1 - 2026-12-30
+
+- **Credentials in request and response bodies are masked.** Only headers were
+  masked before, so a token endpoint — which carries its secret in the body —
+  recorded it in the clear, and the inspector offers copy and cURL export. In
+  JSON and form-encoded bodies, values of credential keys (`token`,
+  `access_token`, `refresh_token`, `password`, `client_secret`, `api_key` and
+  others) are now replaced with the mask value. Masking happens where the body
+  is stored, so the detail page, copy, cURL and the crash report all read the
+  masked value. Configurable through `NetworkConfig.maskSensitiveBody` and
+  `sensitiveBodyKeys`; `BodyMask` is exported.
+
+  Not covered, and now stated in the README: bodies that are neither JSON nor
+  form-encoded are kept as they are, and credentials in a URL are not masked.
+  Use `NetworkConfig.ignoreUrl` for endpoints that must not be recorded at all.
+
+- README gained a "What is captured, and what is hidden" section, including
+  that `captureDartIo` installs a global `HttpOverrides` by default.
+
 ## 0.4.0 - 2026-12-30
 
 - **Packet loss.** A share of requests is dropped at random while the rest go

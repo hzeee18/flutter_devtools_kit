@@ -21,6 +21,7 @@ export 'src/overlay/radial_math.dart' show RadialMath;
 export 'src/overlay/radial_menu.dart' show RadialMenu, RadialMenuItem, RadialMenuState;
 
 // Network
+export 'src/network/body_mask.dart' show BodyMask;
 export 'src/network/curl_builder.dart' show CurlBuilder;
 export 'src/network/dio_interceptor.dart' show DevtoolsDioInterceptor;
 export 'src/network/header_masker.dart' show HeaderMasker;

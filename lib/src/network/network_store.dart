@@ -128,6 +128,7 @@ class NetworkStore extends ChangeNotifier {
       requestBodyRaw: requestBodyRaw,
       requestBodySize: requestBodySize ?? requestBody?.length ?? 0,
       bodyCap: _config.maxBodyBytes,
+      bodyMask: _config.bodyMask,
       requestBodyTruncated: requestBodyTruncated,
       simulation: simulation,
     );

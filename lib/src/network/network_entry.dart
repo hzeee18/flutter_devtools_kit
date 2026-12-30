@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../core/json_utils.dart';
 import '../core/value_formatter.dart';
 import 'body_collector.dart';
+import 'body_mask.dart';
 import 'sim/sim_plan.dart' show NetworkSimulation;
 
 /// Which capture path recorded a request.
@@ -28,10 +29,16 @@ class NetworkEntry {
     bool requestBodyTruncated = false,
     this.bodyCap = 256 * 1024,
     this.simulation,
-  }) : _requestBody = requestBody,
+    this.bodyMask = const BodyMask(),
+  }) : _requestBody = bodyMask.apply(requestBody),
        _requestRaw = requestBodyRaw,
        _requestBodySize = requestBodySize,
        _requestBodyTruncated = requestBodyTruncated;
+
+  /// Hides credentials in bodies as they become text. Applied here so the
+  /// detail page, copy, cURL and the crash report all read the masked value
+  /// and no caller downstream can forget.
+  final BodyMask bodyMask;
 
   final int id;
   final NetworkSource source;
@@ -64,7 +71,7 @@ class NetworkEntry {
 
   set requestBody(String? v) {
     _requestRaw = null;
-    _requestBody = v;
+    _requestBody = bodyMask.apply(v);
   }
 
   int get requestBodySize {
@@ -89,7 +96,7 @@ class NetworkEntry {
     if (raw == null) return;
     _requestRaw = null;
     final r = _materialize(raw, _requestContentTypeHint ?? requestContentType, bodyCap);
-    _requestBody = r.text;
+    _requestBody = bodyMask.apply(r.text);
     _requestBodySize = r.size;
     _requestBodyTruncated = r.truncated;
   }
@@ -108,7 +115,7 @@ class NetworkEntry {
 
   set responseBody(String? v) {
     _responseRaw = null;
-    _responseBody = v;
+    _responseBody = bodyMask.apply(v);
   }
 
   int? get responseSize {
@@ -143,7 +150,7 @@ class NetworkEntry {
     if (raw == null) return;
     _responseRaw = null;
     final r = _materialize(raw, _responseRawContentType ?? responseContentType, bodyCap);
-    _responseBody = r.text;
+    _responseBody = bodyMask.apply(r.text);
     _responseSize ??= r.size;
     _responseBodyTruncated = _responseBodyTruncated || r.truncated;
   }

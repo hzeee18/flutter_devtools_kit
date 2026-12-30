@@ -14,6 +14,38 @@ floating button that fans out a radial menu with six tools:
 
 The UI follows the device language (English and Indonesian built in).
 
+## What is captured, and what is hidden
+
+The Network inspector stores request and response **bodies**, and offers copy
+and cURL export — so a captured body travels further than the screen it was
+shown on.
+
+Two defences are on by default:
+
+- **Headers**: values of `authorization`, `cookie`, `set-cookie` and friends are
+  replaced with `***` (`NetworkConfig.sensitiveHeaders`).
+- **Bodies**: in JSON and form-encoded bodies, values of credential keys —
+  `token`, `access_token`, `refresh_token`, `password`, `client_secret`,
+  `api_key` and others — are replaced too (`NetworkConfig.sensitiveBodyKeys`).
+  Masking happens where the body is stored, so the detail page, copy, cURL and
+  the crash report all read the masked value.
+
+**What is not covered.** Bodies that are neither JSON nor form-encoded are kept
+as they are: guessing at secrets inside free text would corrupt bodies without
+reliably finding anything. A credential in a URL path or query string is not
+masked either. For endpoints that must never be recorded at all, drop them
+before capture:
+
+```dart
+DevtoolsConfig(
+  network: NetworkConfig(ignoreUrl: (uri) => uri.host == idpHost),
+)
+```
+
+`captureDartIo` is `true` by default, which installs a global `HttpOverrides`
+and therefore sees traffic from clients you did not wire up yourself. Native
+code (a plugin doing its own HTTP) is not captured.
+
 ## Screenshots
 
 | Radial menu | Network | Logs + Build Information |
@@ -33,7 +65,7 @@ Three lines get you everything (Network, Logs, DB, Xray, Router):
 
 ```yaml
 dev_dependencies:
-  flutter_devtools_kit: ^0.4.0
+  flutter_devtools_kit: ^0.4.1
 ```
 
 ```dart
