@@ -28,8 +28,17 @@ package with i18n.
   widget, and only said so at the end, in the CLI.
 
   The scanner now walks up from a control with no app location to the nearest
-  widget the app itself wrote (up to 16 ancestors, skipping private types) and
-  reports that call site, the way tooltip bubbles have always been anchored.
+  widget the app itself wrote and reports that call site, the way tooltip
+  bubbles have always been anchored. What counts as "the component" is decided
+  by size, not by distance: an ancestor up to 6x the control's area is the
+  component that owns it, anything larger is the page around it. Measured, a
+  design-system button is 1.0x to 1.26x its control at 12 to 24 ancestors,
+  while a control that is merely one part of a bigger widget sits at 19.6x (a
+  `Stepper`'s own button) or 187x (a date-picker cell against the whole app) -
+  and 24 hops falls between the two, so no distance threshold separates them.
+  Distance remains only as a loop bound, and has to be generous: Flutter's own
+  Material / Ink plumbing already costs about 20 ancestors before a design
+  system's own wrappers are counted.
 
   **Behaviour change:** such an entry's `widgetType` is now the component
   (`AppButton`) rather than the tapped widget (`GestureDetector`), and the id is
