@@ -33,7 +33,7 @@ Three lines get you everything (Network, Logs, DB, Xray, Router):
 
 ```yaml
 dev_dependencies:
-  flutter_devtools_kit: ^0.3.0
+  flutter_devtools_kit: ^0.4.0
 ```
 
 ```dart

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-30
 
 - **Packet loss.** A share of requests is dropped at random while the rest go
   on as chosen — every other effect is all-or-nothing, and a weak signal is
@@ -10,6 +10,11 @@
   any other rule. The page reports what was really dropped, of how many drawn:
   a random effect has to say what happened, not only what was asked for.
   (`SimLossRule`, `NetworkSimStore.lossRate`.)
+
+  The draw runs once per request, in `NetworkSimStore.lossDraw`, called by the
+  layer that owns the request's entry. `NetworkSimStore.plan` stays a pure
+  function of the rules, because both Dio and `dart:io` ask it for the same
+  request and a draw must not be asked twice.
 
 ## 0.3.0 - 2026-12-30
 
