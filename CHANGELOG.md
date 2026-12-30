@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Packet loss.** A share of requests is dropped at random while the rest go
+  on as chosen — every other effect is all-or-nothing, and a weak signal is
+  not. Dropped requests fail as a connection timeout, because the request never
+  reached the server. It stacks on the chosen effect rather than replacing it,
+  so "30% lost, the rest mocked" is expressible, and it works per endpoint like
+  any other rule. The page reports what was really dropped, of how many drawn:
+  a random effect has to say what happened, not only what was asked for.
+  (`SimLossRule`, `NetworkSimStore.lossRate`.)
+
 ## 0.3.0 - 2026-12-30
 
 - **Per-endpoint simulation.** Rules can target one endpoint instead of every

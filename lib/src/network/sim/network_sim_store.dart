@@ -37,6 +37,18 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
 
   SimRules get rules => _rules;
 
+  int _lossConsidered = 0;
+  int _lossDropped = 0;
+
+  /// How many requests the loss draw was run for, and how many it dropped.
+  /// Only counted while loss is on, so the share means what it says.
+  int get lossConsidered => _lossConsidered;
+  int get lossDropped => _lossDropped;
+
+  /// Share actually dropped so far, 0..1. A draw is random, so the real share
+  /// drifts from the one asked for — this is what happened, not what was set.
+  double get lossRate => _lossConsidered == 0 ? 0 : _lossDropped / _lossConsidered;
+
   /// Whether anything at all would alter a request: the global rules, or any
   /// enabled endpoint rule that actually does something. A rule that matches
   /// but simulates nothing changes no request, so it does not count.
@@ -101,6 +113,8 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   /// Back to everything off.
   void reset() {
     _endpoints.clear();
+    _lossConsidered = 0;
+    _lossDropped = 0;
     _rules = const SimRules();
     if (_enabled) {
       _enabled = false;
@@ -151,6 +165,21 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
     // Offline wins over everything and fails at once (no latency).
     if (r.offline) {
       return SimPlan(delay: Duration.zero, outcome: SimOutcome.offline, pattern: pattern);
+    }
+
+    // The draw comes first: a dropped request never gets as far as the effect.
+    // Counted only when loss is on, so lossRate is not diluted by requests that
+    // were never in the running.
+    if (r.loss.enabled) {
+      _lossConsidered++;
+      if (_random.nextInt(100) < r.loss.percent) {
+        _lossDropped++;
+        return SimPlan(
+          delay: r.delay.enabled ? _delayOf(r.delay) : Duration.zero,
+          outcome: SimOutcome.connectionTimeout,
+          pattern: pattern,
+        );
+      }
     }
 
     final delay = r.delay.enabled ? _delayOf(r.delay) : Duration.zero;

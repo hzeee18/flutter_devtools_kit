@@ -890,4 +890,92 @@ void main() {
       expect(s.plan(Uri.parse('https://a.co/other'), 'GET'), isNull);
     });
   });
+
+  group('packet loss: some requests are dropped, not all', () {
+    test('0% drops nothing, 100% drops everything', () {
+      SimPlan? planWith(int percent) {
+        final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+        s.update(SimRules(loss: SimLossRule(enabled: true, percent: percent)));
+        return s.plan(Uri.parse('https://a.co/x'), 'GET');
+      }
+
+      expect(planWith(0), isNull, reason: 'nothing is altered');
+      expect(planWith(100)!.outcome, SimOutcome.connectionTimeout);
+    });
+
+    test('a dropped request never reaches the network', () {
+      final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      final plan = s.plan(Uri.parse('https://a.co/x'), 'GET')!;
+      expect(plan.skipsNetwork, isTrue);
+      expect(plan.isTransportFailure, isTrue);
+    });
+
+    test('roughly the share asked for is dropped, over many requests', () {
+      final s = NetworkSimStore(random: Random(7))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 30)));
+      var dropped = 0;
+      for (var i = 0; i < 1000; i++) {
+        if (s.plan(Uri.parse('https://a.co/$i'), 'GET')?.skipsNetwork ?? false) dropped++;
+      }
+      expect(dropped, greaterThan(200), reason: '30% of 1000, with room for chance');
+      expect(dropped, lessThan(400));
+    });
+
+    test('the store counts what it dropped, and of how many', () {
+      final s = NetworkSimStore(random: Random(3))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      for (var i = 0; i < 5; i++) {
+        s.plan(Uri.parse('https://a.co/$i'), 'GET');
+      }
+      expect(s.lossConsidered, 5);
+      expect(s.lossDropped, 5);
+      expect(s.lossRate, 1.0);
+    });
+
+    test('nothing is counted while loss is off', () {
+      final s = NetworkSimStore(random: Random(3))..setEnabled(true);
+      s.update(const SimRules(delay: SimDelayRule(enabled: true)));
+      s.plan(Uri.parse('https://a.co/x'), 'GET');
+      expect(s.lossConsidered, 0);
+      expect(s.lossRate, 0);
+    });
+
+    test('reset clears the tally', () {
+      final s = NetworkSimStore(random: Random(3))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      s.plan(Uri.parse('https://a.co/x'), 'GET');
+      s.reset();
+      expect(s.lossDropped, 0);
+      expect(s.lossConsidered, 0);
+    });
+
+    test('a request that survives the draw still gets the chosen effect', () {
+      final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+      s.update(
+        const SimRules(
+          loss: SimLossRule(enabled: true, percent: 0),
+          mock: SimMockRule(enabled: true, statusCode: 201),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/x'), 'GET')!.statusCode, 201);
+    });
+
+    test('loss counts as something happening', () {
+      expect(const SimRules(loss: SimLossRule(enabled: true, percent: 10)).anyActive, isTrue);
+      expect(const SimRules(loss: SimLossRule(percent: 10)).anyActive, isFalse);
+    });
+
+    test('an endpoint rule can drop only its own endpoint', () {
+      final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '/flaky'),
+          rules: SimRules(loss: SimLossRule(enabled: true, percent: 100)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/flaky'), 'GET')!.skipsNetwork, isTrue);
+      expect(s.plan(Uri.parse('https://a.co/stable'), 'GET'), isNull);
+    });
+  });
 }

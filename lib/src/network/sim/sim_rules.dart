@@ -90,6 +90,33 @@ class SimDelayRule {
   int get hashCode => Object.hash(enabled, delay, jitter);
 }
 
+/// Randomly dropped requests: a bad signal, not a dead one.
+///
+/// Every other effect is all-or-nothing — switch it on and *every* request is
+/// failed or answered. Real flaky networks let most requests through and lose
+/// the rest, which is what finds double-taps, missing retries and spinners
+/// that never end. So this stacks on top of the chosen effect rather than
+/// replacing it: the survivors still get whatever was configured.
+@immutable
+class SimLossRule {
+  const SimLossRule({this.enabled = false, this.percent = 20});
+
+  final bool enabled;
+
+  /// Share of requests to drop, 0-100. 0 drops none, 100 drops all.
+  final int percent;
+
+  SimLossRule copyWith({bool? enabled, int? percent}) =>
+      SimLossRule(enabled: enabled ?? this.enabled, percent: percent ?? this.percent);
+
+  @override
+  bool operator ==(Object other) =>
+      other is SimLossRule && other.enabled == enabled && other.percent == percent;
+
+  @override
+  int get hashCode => Object.hash(enabled, percent);
+}
+
 /// A forced failure: a transport error or a chosen status code.
 @immutable
 class SimErrorRule {
@@ -211,6 +238,7 @@ class SimRules {
     this.delay = const SimDelayRule(),
     this.error = const SimErrorRule(),
     this.mock = const SimMockRule(),
+    this.loss = const SimLossRule(),
   });
 
   /// Everything fails immediately as if there were no connectivity.
@@ -219,8 +247,11 @@ class SimRules {
   final SimErrorRule error;
   final SimMockRule mock;
 
+  /// Share of requests dropped at random; stacks on top of [effect].
+  final SimLossRule loss;
+
   /// Whether any rule would change a request.
-  bool get anyActive => offline || delay.enabled || error.enabled || mock.enabled;
+  bool get anyActive => offline || delay.enabled || error.enabled || mock.enabled || loss.enabled;
 
   /// The one effect that will actually apply, following the order `plan` uses.
   SimEffect get effect {
@@ -254,6 +285,7 @@ class SimRules {
   SimRules withEffect(SimEffect choice) => switch (choice) {
     SimEffect.passThrough => SimRules(
       delay: delay,
+      loss: loss,
       error: error.copyWith(enabled: false),
       mock: mock.copyWith(enabled: false),
     ),
@@ -262,6 +294,7 @@ class SimRules {
     // this effect but is never written any more.
     SimEffect.respond => SimRules(
       delay: delay,
+      loss: loss,
       error: error.copyWith(enabled: false),
       mock: mock.copyWith(enabled: true),
     ),
@@ -283,6 +316,7 @@ class SimRules {
     if (error.enabled && error.kind == SimErrorKind.status) {
       return SimRules(
         delay: delay,
+        loss: loss,
         error: error.copyWith(enabled: false),
         mock: mock.copyWith(enabled: true, statusCode: error.statusCode, body: error.body),
       );
@@ -294,6 +328,7 @@ class SimRules {
   SimRules withFailure(SimFailure choice) => SimRules(
     offline: choice == SimFailure.offline,
     delay: delay,
+    loss: loss,
     error: error.copyWith(
       enabled: choice != SimFailure.offline,
       kind: switch (choice) {
@@ -308,13 +343,19 @@ class SimRules {
     mock: mock.copyWith(enabled: false),
   );
 
-  SimRules copyWith({bool? offline, SimDelayRule? delay, SimErrorRule? error, SimMockRule? mock}) =>
-      SimRules(
-        offline: offline ?? this.offline,
-        delay: delay ?? this.delay,
-        error: error ?? this.error,
-        mock: mock ?? this.mock,
-      );
+  SimRules copyWith({
+    bool? offline,
+    SimDelayRule? delay,
+    SimErrorRule? error,
+    SimMockRule? mock,
+    SimLossRule? loss,
+  }) => SimRules(
+    offline: offline ?? this.offline,
+    delay: delay ?? this.delay,
+    error: error ?? this.error,
+    mock: mock ?? this.mock,
+    loss: loss ?? this.loss,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -322,10 +363,11 @@ class SimRules {
       other.offline == offline &&
       other.delay == delay &&
       other.error == error &&
-      other.mock == mock;
+      other.mock == mock &&
+      other.loss == loss;
 
   @override
-  int get hashCode => Object.hash(offline, delay, error, mock);
+  int get hashCode => Object.hash(offline, delay, error, mock, loss);
 }
 
 /// Where the rules for a request come from. The global switch answers the same

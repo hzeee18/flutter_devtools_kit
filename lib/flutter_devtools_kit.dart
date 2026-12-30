@@ -39,6 +39,7 @@ export 'src/network/sim/sim_rules.dart'
         SimDelayRule,
         SimEffect,
         SimErrorKind,
+        SimLossRule,
         SimFailure,
         SimErrorRule,
         SimMockRule,

@@ -206,7 +206,13 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
                         ],
                       ),
                     ),
-                    SimEffectEditor(rules: r, onChanged: _store.update),
+                    SimEffectEditor(
+                      rules: r,
+                      onChanged: _store.update,
+                      tally: _store.lossConsidered == 0
+                          ? null
+                          : s.simLossTally(_store.lossDropped, _store.lossConsidered),
+                    ),
                     Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: t.spacing.md,
