@@ -45,6 +45,15 @@ package with i18n.
   injected at the component's call site. Selection files exported before this
   change are unaffected: they already carried no location.
 
+  The suggested id follows the anchor too. It was built from the tapped
+  widget's type while the export already used the anchor's, so a pick could be
+  called `login_page_gesture_detector_...` for something injected into
+  `AppButton` - a name that promises the wrong widget to whoever reads it later.
+  This also corrects the anchoring that was already there: a legacy
+  `BottomNavigationBar` tile is now suggested as `screen_icon_bottom_home`
+  rather than `screen_gesture_detector_bottom_home`, because the id lands on
+  that `Icon(...)`. Ids already written into source are untouched.
+
   Consider registering your design system's components in
   `XrayConfig.customTargetWidgets` as well. A registered component is listed in
   its own right, with its own location, label and index, which is a better

@@ -428,7 +428,10 @@ class XrayScanner {
         .map(
           (r) => XrayNaming.buildId(
             screen: r.screen,
-            widgetType: r.type,
+            // The anchor, when there is one: the id is injected into that call,
+            // so naming the tapped widget would promise the wrong thing to
+            // whoever reads the id later. Same rule as XrayNode.toPick().
+            widgetType: r.anchorType ?? r.type,
             label: r.label,
             index: r.index,
             template: config.namingTemplate,

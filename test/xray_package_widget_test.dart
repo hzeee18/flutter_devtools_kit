@@ -62,6 +62,13 @@ void main() {
     final pick = node.toPick();
     expect(pick.widgetType, 'Autocomplete');
     expect(pick.hasLocation, isTrue);
+
+    // The suggested id has to name what the id is injected into. Naming the
+    // tapped widget would promise a gesture_detector to whoever reads the id
+    // later, for something that actually lands on the component.
+    expect(node.suggestedId, contains('autocomplete'));
+    expect(node.suggestedId, isNot(contains('text_form_field')));
+    expect(pick.id, node.suggestedId);
   });
 
   testWidgets('no app widget near it: no location, and it says so', (tester) async {
