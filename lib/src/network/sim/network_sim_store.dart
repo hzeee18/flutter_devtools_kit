@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'sim_endpoint.dart';
 import 'sim_plan.dart';
 import 'sim_rules.dart';
 
@@ -23,6 +24,10 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   bool _enabled = false;
   SimRules _rules = const SimRules();
 
+  /// Endpoint rules, in the order they are tried. Memory only: nothing here
+  /// survives a restart.
+  final List<SimEndpointRule> _endpoints = <SimEndpointRule>[];
+
   /// Flips only when the master switch does; the floating menu listens to it
   /// to show the green "simulation is on" dot.
   final ValueNotifier<bool> active = ValueNotifier<bool>(false);
@@ -31,6 +36,36 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   bool get enabled => _enabled;
 
   SimRules get rules => _rules;
+
+  /// The endpoint rules, first-matched-first.
+  List<SimEndpointRule> get endpointRules => List<SimEndpointRule>.unmodifiable(_endpoints);
+
+  void addEndpointRule(SimEndpointRule rule) {
+    _endpoints.add(rule);
+    notifyListeners();
+  }
+
+  void updateEndpointRule(int index, SimEndpointRule rule) {
+    if (index < 0 || index >= _endpoints.length) return;
+    _endpoints[index] = rule;
+    notifyListeners();
+  }
+
+  void removeEndpointRule(int index) {
+    if (index < 0 || index >= _endpoints.length) return;
+    _endpoints.removeAt(index);
+    notifyListeners();
+  }
+
+  /// Moves the rule at [from] to [to], which changes which rule wins when both
+  /// match the same request.
+  void moveEndpointRule(int from, int to) {
+    if (from < 0 || from >= _endpoints.length) return;
+    final target = to.clamp(0, _endpoints.length - 1);
+    final rule = _endpoints.removeAt(from);
+    _endpoints.insert(target, rule);
+    notifyListeners();
+  }
 
   void setEnabled(bool value) {
     if (_enabled == value) return;
@@ -62,6 +97,7 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
 
   /// Back to everything off.
   void reset() {
+    _endpoints.clear();
     _rules = const SimRules();
     if (_enabled) {
       _enabled = false;
@@ -79,17 +115,32 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
   static bool get _inExemptZone => Zone.current[_exemptKey] == true;
 
   @override
-  SimRules? rulesFor(Uri uri, String method) => _rules;
+  SimRules? rulesFor(Uri uri, String method) => _resolve(uri, method).$1;
+
+  /// The rules that apply, and the pattern that chose them (null for the
+  /// global ones). The first enabled rule that matches wins and the rest are
+  /// not consulted — including when it simulates nothing, which is how "let
+  /// this one endpoint through" works.
+  (SimRules, String?) _resolve(Uri uri, String method) {
+    for (final rule in _endpoints) {
+      if (rule.enabled && rule.matcher.matches(uri, method)) {
+        return (rule.rules, rule.matcher.pattern);
+      }
+    }
+    return (_rules, null);
+  }
 
   /// What to do with this request, or `null` when it is left alone (switch
   /// off, nothing configured, or an exempt zone).
   SimPlan? plan(Uri uri, String method) {
     if (!_enabled || _inExemptZone) return null;
-    final r = rulesFor(uri, method);
-    if (r == null || !r.anyActive) return null;
+    final (r, pattern) = _resolve(uri, method);
+    if (!r.anyActive) return null;
 
     // Offline wins over everything and fails at once (no latency).
-    if (r.offline) return const SimPlan(delay: Duration.zero, outcome: SimOutcome.offline);
+    if (r.offline) {
+      return SimPlan(delay: Duration.zero, outcome: SimOutcome.offline, pattern: pattern);
+    }
 
     final delay = r.delay.enabled ? _delayOf(r.delay) : Duration.zero;
     if (r.error.enabled) {
@@ -98,19 +149,30 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
         SimErrorKind.connectionTimeout => SimPlan(
           delay: delay,
           outcome: SimOutcome.connectionTimeout,
+          pattern: pattern,
         ),
-        SimErrorKind.receiveTimeout => SimPlan(delay: delay, outcome: SimOutcome.receiveTimeout),
+        SimErrorKind.receiveTimeout => SimPlan(
+          delay: delay,
+          outcome: SimOutcome.receiveTimeout,
+          pattern: pattern,
+        ),
         SimErrorKind.connectionRefused => SimPlan(
           delay: delay,
           outcome: SimOutcome.connectionRefused,
+          pattern: pattern,
         ),
-        SimErrorKind.noRoute => SimPlan(delay: delay, outcome: SimOutcome.noRoute),
+        SimErrorKind.noRoute => SimPlan(
+          delay: delay,
+          outcome: SimOutcome.noRoute,
+          pattern: pattern,
+        ),
         SimErrorKind.status => SimPlan(
           delay: delay,
           outcome: SimOutcome.status,
           statusCode: e.statusCode,
           body: e.body,
           headers: <String, String>{'content-type': SimErrors.contentTypeFor(e.body)},
+          pattern: pattern,
         ),
       };
     }
@@ -129,9 +191,12 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
         statusCode: m.statusCode,
         body: m.body,
         headers: headers,
+        pattern: pattern,
       );
     }
-    return delay > Duration.zero ? SimPlan(delay: delay, outcome: SimOutcome.none) : null;
+    return delay > Duration.zero
+        ? SimPlan(delay: delay, outcome: SimOutcome.none, pattern: pattern)
+        : null;
   }
 
   Duration _delayOf(SimDelayRule d) {

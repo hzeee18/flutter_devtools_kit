@@ -635,4 +635,123 @@ void main() {
       expect(SimPills.labels(s, global).any((l) => l.contains('matched')), isFalse);
     });
   });
+
+  group('endpoint rules in the store', () {
+    test('the first matching rule wins and the rest are not consulted', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 201)),
+        ),
+      );
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 500)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.statusCode, 201);
+    });
+
+    test('a rule that simulates nothing still stops the search', () {
+      // "let this one endpoint through while everything else fails"
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/health')));
+      expect(s.plan(Uri.parse('https://a.co/health'), 'GET'), isNull);
+      expect(s.plan(Uri.parse('https://a.co/other'), 'GET')!.outcome, SimOutcome.offline);
+    });
+
+    test('a disabled rule is skipped', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+          enabled: false,
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET'), isNull);
+    });
+
+    test('no rule matching falls back to the global rules', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      expect(s.plan(Uri.parse('https://a.co/orders'), 'GET')!.outcome, SimOutcome.offline);
+    });
+
+    test('the plan carries the pattern that matched, and null for the global rule', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.pattern, '*/users');
+      expect(s.plan(Uri.parse('https://a.co/orders'), 'GET')!.pattern, isNull);
+    });
+
+    test('rules can be reordered, which changes which one wins', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 201)),
+        ),
+      );
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 500)),
+        ),
+      );
+      s.moveEndpointRule(1, 0);
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.statusCode, 500);
+    });
+
+    test('a rule can be edited in place and removed', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      s.updateEndpointRule(
+        0,
+        const SimEndpointRule(matcher: SimMatcher(pattern: '*/orders')),
+      );
+      expect(s.endpointRules.single.matcher.pattern, '*/orders');
+      s.removeEndpointRule(0);
+      expect(s.endpointRules, isEmpty);
+    });
+
+    test('every change notifies listeners', () {
+      final s = NetworkSimStore();
+      var beats = 0;
+      s.addListener(() => beats++);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/a')));
+      s.updateEndpointRule(0, const SimEndpointRule(matcher: SimMatcher(pattern: '*/b')));
+      s.moveEndpointRule(0, 0);
+      s.removeEndpointRule(0);
+      expect(beats, 4);
+    });
+
+    test('reset clears the endpoint rules too', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/x')));
+      s.reset();
+      expect(s.endpointRules, isEmpty);
+    });
+
+    test('the master switch still rules: off means no rule fires', () {
+      final s = NetworkSimStore();
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET'), isNull);
+    });
+  });
 }
