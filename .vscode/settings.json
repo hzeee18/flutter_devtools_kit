@@ -1,0 +1,6 @@
+{
+  // Must match the --page-width that CI enforces: dart_style ignores the
+  // `formatter:` key in pubspec.yaml, so the width lives in both places.
+  "dart.lineLength": 100,
+  "editor.formatOnSave": true
+}

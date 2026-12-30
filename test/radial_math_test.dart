@@ -295,12 +295,7 @@ void main() {
 
     test('parked against the right edge: the ring stops having to grow', () {
       const parked = Offset(362, 420); // button hugging the right edge
-      final open = RadialMath.openCenter(
-        parked: parked,
-        screen: screen6,
-        safe: safe6,
-        count: 6,
-      );
+      final open = RadialMath.openCenter(parked: parked, screen: screen6, safe: safe6, count: 6);
       expect(open.dx, lessThan(parked.dx), reason: 'should move inward, away from the edge');
       expect(open.dy, parked.dy, reason: 'only the crowded axis moves');
       // The whole point: a far smaller ring than fanning from the wall.
@@ -310,10 +305,7 @@ void main() {
 
     test('already roomy: the button does not move at all', () {
       const parked = Offset(195, 420); // middle of the screen
-      expect(
-        RadialMath.openCenter(parked: parked, screen: screen6, safe: safe6, count: 6),
-        parked,
-      );
+      expect(RadialMath.openCenter(parked: parked, screen: screen6, safe: safe6, count: 6), parked);
     });
 
     test('every edge and corner ends up with the full ring', () {
@@ -325,12 +317,7 @@ void main() {
         const Offset(362, 782), // bottom-right corner
         const Offset(28, 81), // top-left corner
       ]) {
-        final open = RadialMath.openCenter(
-          parked: parked,
-          screen: screen6,
-          safe: safe6,
-          count: 6,
-        );
+        final open = RadialMath.openCenter(parked: parked, screen: screen6, safe: safe6, count: 6);
         expect(
           radiusAt(open, 6),
           lessThan(80),

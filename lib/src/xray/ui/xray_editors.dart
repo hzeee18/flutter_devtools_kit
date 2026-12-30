@@ -31,11 +31,7 @@ Future<void> showXrayRenameDialog(
 /// Dialog to type a custom id. Validates as you type (snake_case, no spaces, no
 /// leading digit), warns on a clash, and offers "reset to suggested".
 class XrayRenameDialog extends StatefulWidget {
-  const XrayRenameDialog({
-    super.key,
-    required this.controller,
-    required this.node,
-  });
+  const XrayRenameDialog({super.key, required this.controller, required this.node});
 
   final XrayController controller;
   final XrayNode node;
@@ -45,12 +41,9 @@ class XrayRenameDialog extends StatefulWidget {
 }
 
 class _XrayRenameDialogState extends State<XrayRenameDialog> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.node.primaryId,
-  );
+  late final TextEditingController _text = TextEditingController(text: widget.node.primaryId);
 
-  XrayIdCheck get _check =>
-      widget.controller.checkCustomId(widget.node, _text.text);
+  XrayIdCheck get _check => widget.controller.checkCustomId(widget.node, _text.text);
 
   @override
   void dispose() {
@@ -74,9 +67,7 @@ class _XrayRenameDialogState extends State<XrayRenameDialog> {
     final t = DevtoolsTheme.of(context);
     final check = _check;
     final problem = check.problem;
-    final Color tone = problem != null
-        ? t.error
-        : (check.clash ? t.warning : t.success);
+    final Color tone = problem != null ? t.error : (check.clash ? t.warning : t.success);
     final String message = problem != null
         ? _problemText(s, problem)
         : (check.clash ? s.xrayIdClash : s.xrayIdValid);
@@ -123,10 +114,7 @@ class _XrayRenameDialogState extends State<XrayRenameDialog> {
           onPressed: _reset,
           child: Text(s.xrayRenameReset),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(s.xrayRenameCancel),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.xrayRenameCancel)),
         FilledButton(
           key: const ValueKey<String>('devtools_xray_rename_save'),
           onPressed: check.isValid ? _save : null,
@@ -138,13 +126,11 @@ class _XrayRenameDialogState extends State<XrayRenameDialog> {
 }
 
 /// Opens the naming template editor.
-Future<void> showXrayNamingDialog(
-  BuildContext context, {
-  required XrayController controller,
-}) => showDialog<void>(
-  context: context,
-  builder: (_) => XrayNamingDialog(controller: controller),
-);
+Future<void> showXrayNamingDialog(BuildContext context, {required XrayController controller}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => XrayNamingDialog(controller: controller),
+    );
 
 /// Dialog to change the global naming template with a live preview on a real
 /// row. Ids renamed by hand are never touched.
@@ -169,9 +155,7 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
   }
 
   XrayNode? get _sample {
-    final nodes = widget.controller.visibleNodes.where(
-      (n) => !n.hasId && !n.covered,
-    );
+    final nodes = widget.controller.visibleNodes.where((n) => !n.hasId && !n.covered);
     return nodes.firstOrNull ?? widget.controller.result.nodes.firstOrNull;
   }
 
@@ -214,8 +198,7 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
             TextField(
               key: const ValueKey<String>('devtools_xray_naming_field'),
               controller: _text,
-              autocorrect:
-                  false, // see the rename field: no enableSuggestions here
+              autocorrect: false, // see the rename field: no enableSuggestions here
               style: t.code,
               decoration: InputDecoration(labelText: s.xrayNamingField),
               onChanged: (_) => setState(() {}),
@@ -243,10 +226,7 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
                 ),
               ),
             SizedBox(height: t.spacing.md),
-            Text(
-              s.xrayNamingPreview,
-              style: t.label.copyWith(color: t.textMuted),
-            ),
+            Text(s.xrayNamingPreview, style: t.label.copyWith(color: t.textMuted)),
             if (sample != null && preview != null) ...[
               Text(
                 preview,
@@ -258,15 +238,9 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
                 style: t.label.copyWith(color: t.textMuted),
               ),
             ] else
-              Text(
-                s.xrayNamingPreviewNone,
-                style: t.label.copyWith(color: t.textMuted),
-              ),
+              Text(s.xrayNamingPreviewNone, style: t.label.copyWith(color: t.textMuted)),
             SizedBox(height: t.spacing.sm),
-            Text(
-              s.xrayNamingKeeps,
-              style: t.label.copyWith(color: t.textMuted),
-            ),
+            Text(s.xrayNamingKeeps, style: t.label.copyWith(color: t.textMuted)),
           ],
         ),
       ),
@@ -279,10 +253,7 @@ class _XrayNamingDialogState extends State<XrayNamingDialog> {
           },
           child: Text(s.xrayNamingReset),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(s.xrayRenameCancel),
-        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.xrayRenameCancel)),
         FilledButton(
           key: const ValueKey<String>('devtools_xray_naming_apply'),
           onPressed: () {

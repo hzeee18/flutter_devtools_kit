@@ -73,8 +73,7 @@ class RadialMenu extends StatefulWidget {
   State<RadialMenu> createState() => RadialMenuState();
 }
 
-class RadialMenuState extends State<RadialMenu>
-    with SingleTickerProviderStateMixin {
+class RadialMenuState extends State<RadialMenu> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late Offset _position;
   bool _dragging = false;
@@ -101,8 +100,7 @@ class RadialMenuState extends State<RadialMenu>
   @override
   void didUpdateWidget(RadialMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.screenSize != widget.screenSize ||
-        oldWidget.safePadding != widget.safePadding) {
+    if (oldWidget.screenSize != widget.screenSize || oldWidget.safePadding != widget.safePadding) {
       _position = RadialMath.clamp(
         topLeft: _position,
         screen: widget.screenSize,
@@ -199,11 +197,8 @@ class RadialMenuState extends State<RadialMenu>
     final offsets = layout.offsets;
     // Items leave a button that is itself moving: both read the same progress,
     // so the motion stays continuous when the tray is reversed mid-swing.
-    Offset centerAt(double v) => Offset.lerp(
-      parkedCenter,
-      openCenter,
-      Curves.easeOutCubic.transform(v.clamp(0.0, 1.0)),
-    )!;
+    Offset centerAt(double v) =>
+        Offset.lerp(parkedCenter, openCenter, Curves.easeOutCubic.transform(v.clamp(0.0, 1.0)))!;
     final t = DevtoolsTheme.of(context);
 
     return Stack(
@@ -219,11 +214,8 @@ class RadialMenuState extends State<RadialMenu>
               onTap: collapse,
               child: AnimatedBuilder(
                 animation: _controller,
-                builder: (_, _) => ColoredBox(
-                  color: t.scrim.withValues(
-                    alpha: t.scrim.a * _controller.value,
-                  ),
-                ),
+                builder: (_, _) =>
+                    ColoredBox(color: t.scrim.withValues(alpha: t.scrim.a * _controller.value)),
               ),
             ),
           ),
@@ -269,10 +261,7 @@ class RadialMenuState extends State<RadialMenu>
                   opacity: p.clamp(0.0, 1.0),
                   child: Transform.rotate(
                     angle: turn * 0.15,
-                    child: Transform.scale(
-                      scale: 0.4 + 0.6 * p.clamp(0.0, 1.0),
-                      child: child,
-                    ),
+                    child: Transform.scale(scale: 0.4 + 0.6 * p.clamp(0.0, 1.0), child: child),
                   ),
                 ),
               );
@@ -336,9 +325,7 @@ class RadialMenuState extends State<RadialMenu>
                         const Positioned(
                           right: 0,
                           top: 0,
-                          child: _ActiveDot(
-                            key: ValueKey<String>('devtools_main_active_dot'),
-                          ),
+                          child: _ActiveDot(key: ValueKey<String>('devtools_main_active_dot')),
                         ),
                     ],
                   ),
@@ -368,11 +355,7 @@ class RadialMenuState extends State<RadialMenu>
 }
 
 class _ItemButton extends StatelessWidget {
-  const _ItemButton({
-    required this.item,
-    required this.onTapped,
-    this.onLongPressed,
-  });
+  const _ItemButton({required this.item, required this.onTapped, this.onLongPressed});
 
   final RadialMenuItem item;
   final VoidCallback onTapped;
@@ -394,9 +377,7 @@ class _ItemButton extends StatelessWidget {
             Material(
               key: ValueKey<String>('devtools_radial_item_${item.id}'),
               color: t.surfaceVariant,
-              shape: CircleBorder(
-                side: BorderSide(color: item.active ? t.success : t.border),
-              ),
+              shape: CircleBorder(side: BorderSide(color: item.active ? t.success : t.border)),
               elevation: 4,
               child: InkWell(
                 customBorder: const CircleBorder(),
@@ -405,11 +386,7 @@ class _ItemButton extends StatelessWidget {
                 child: SizedBox(
                   width: RadialMath.itemSize,
                   height: RadialMath.itemSize,
-                  child: Icon(
-                    item.icon,
-                    color: fg,
-                    size: RadialMath.itemSize * 0.5,
-                  ),
+                  child: Icon(item.icon, color: fg, size: RadialMath.itemSize * 0.5),
                 ),
               ),
             ),
@@ -429,9 +406,7 @@ class _ItemButton extends StatelessWidget {
                 right: -1,
                 top: item.badgeCount > 0 ? null : -1,
                 bottom: item.badgeCount > 0 ? -1 : null,
-                child: const _ActiveDot(
-                  key: ValueKey<String>('devtools_item_active_dot'),
-                ),
+                child: const _ActiveDot(key: ValueKey<String>('devtools_item_active_dot')),
               ),
           ],
         ),

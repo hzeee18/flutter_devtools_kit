@@ -23,6 +23,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # dart_style ignores `formatter:` in pubspec.yaml (verified on 3.1.13), so
+      # the width is passed explicitly. .vscode/settings.json carries the same
+      # number so format-on-save and CI cannot disagree.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed --page-width=100 .
+
       # Fails the build on any analyzer issue, not just errors.
       - name: Analyze
         run: flutter analyze --fatal-infos
