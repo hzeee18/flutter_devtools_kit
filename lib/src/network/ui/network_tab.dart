@@ -6,6 +6,7 @@ import '../../core/ui/ui.dart';
 import '../../core/ui_utils.dart';
 import '../network_entry.dart';
 import '../network_store.dart';
+import '../sim/ui/sim_pills.dart';
 import 'network_detail_page.dart';
 
 /// Request list with search and error filter.
@@ -22,15 +23,21 @@ class _NetworkTabState extends State<NetworkTab> {
   String _query = '';
   bool _errorsOnly = false;
 
+  /// Oldest first. With no filter this is the store's live view (no copy);
+  /// otherwise one filtered list.
   List<NetworkEntry> _visible() {
+    final all = widget.store.view;
     final q = _query.trim().toLowerCase();
-    return widget.store.entries.reversed.where((e) {
-      if (_errorsOnly && !e.isError) return false;
-      if (q.isEmpty) return true;
-      return e.uri.toString().toLowerCase().contains(q) ||
-          e.method.toLowerCase().contains(q) ||
-          '${e.statusCode ?? ''}'.contains(q);
-    }).toList();
+    if (!_errorsOnly && q.isEmpty) return all;
+    return <NetworkEntry>[
+      for (var i = 0; i < all.length; i++)
+        if ((!_errorsOnly || all[i].isError) &&
+            (q.isEmpty ||
+                all[i].uri.toString().toLowerCase().contains(q) ||
+                all[i].method.toLowerCase().contains(q) ||
+                '${all[i].statusCode ?? ''}'.contains(q)))
+          all[i],
+    ];
   }
 
   @override
@@ -85,8 +92,9 @@ class _NetworkTabState extends State<NetworkTab> {
                   : ListView.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, _) => const DevtoolsDivider(),
+                      // Newest first, read straight from the buffer.
                       itemBuilder: (context, i) =>
-                          _NetworkRow(entry: items[i], store: widget.store),
+                          _NetworkRow(entry: items[items.length - 1 - i], store: widget.store),
                     ),
             ),
           ],
@@ -153,6 +161,15 @@ class _NetworkRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: t.code.copyWith(color: t.textMuted, fontSize: 11),
           ),
+          // Altered by Network Simulation: never to be mistaken for a real result.
+          if (entry.simulation != null)
+            Padding(
+              padding: EdgeInsets.only(top: t.spacing.xs),
+              child: SimPills(
+                key: ValueKey<String>('devtools_network_sim_${entry.id}'),
+                simulation: entry.simulation!,
+              ),
+            ),
         ],
       ),
     );

@@ -7,6 +7,8 @@ import 'body_collector.dart';
 import 'network_dedupe.dart';
 import 'network_entry.dart';
 import 'network_store.dart';
+import 'sim/sim_io.dart';
+import 'sim/sim_plan.dart';
 
 /// Global `HttpOverrides` that records every `dart:io` `HttpClient` request.
 ///
@@ -61,47 +63,73 @@ class _CapturingHttpClient implements HttpClient {
   final HttpClient _inner;
   final NetworkStore _store;
 
-  Future<HttpClientRequest> _wrap(Future<HttpClientRequest> pending) {
+  /// [open] starts the real request. It is not called when Network Simulation
+  /// answers the request itself (offline, forced error, mock), so nothing is
+  /// connected or sent.
+  Future<HttpClientRequest> _wrap(
+    String method,
+    Uri uri,
+    Future<HttpClientRequest> Function() open,
+  ) {
     // Read the zone flag synchronously, in the caller's zone.
     final skipByZone = NetworkDedupe.inSkipZone;
-    return pending.then<HttpClientRequest>((req) => _CapturingRequest(req, _store, skipByZone));
+    // A request a higher layer (Dio interceptor, http wrapper) owns was already
+    // simulated there; only plain dart:io traffic is simulated here.
+    final plan = skipByZone || !_store.shouldCapture(uri) ? null : _store.simPlan(uri, method);
+    if (plan != null && plan.skipsNetwork) {
+      return Future<HttpClientRequest>.value(
+        SimHttpRequest(method, uri, plan, _store, record: true),
+      );
+    }
+    return open().then<HttpClientRequest>(
+      (req) => _CapturingRequest(req, _store, skipByZone, plan),
+    );
+  }
+
+  static Uri _uriOf(String host, int port, String path) {
+    try {
+      return Uri(scheme: 'http', host: host, port: port).resolve(path);
+    } catch (_) {
+      return Uri(scheme: 'http', host: host, port: port);
+    }
   }
 
   @override
   Future<HttpClientRequest> open(String method, String host, int port, String path) =>
-      _wrap(_inner.open(method, host, port, path));
+      _wrap(method, _uriOf(host, port, path), () => _inner.open(method, host, port, path));
   @override
-  Future<HttpClientRequest> openUrl(String method, Uri url) => _wrap(_inner.openUrl(method, url));
+  Future<HttpClientRequest> openUrl(String method, Uri url) =>
+      _wrap(method, url, () => _inner.openUrl(method, url));
   @override
   Future<HttpClientRequest> get(String host, int port, String path) =>
-      _wrap(_inner.get(host, port, path));
+      _wrap('GET', _uriOf(host, port, path), () => _inner.get(host, port, path));
   @override
-  Future<HttpClientRequest> getUrl(Uri url) => _wrap(_inner.getUrl(url));
+  Future<HttpClientRequest> getUrl(Uri url) => _wrap('GET', url, () => _inner.getUrl(url));
   @override
   Future<HttpClientRequest> post(String host, int port, String path) =>
-      _wrap(_inner.post(host, port, path));
+      _wrap('POST', _uriOf(host, port, path), () => _inner.post(host, port, path));
   @override
-  Future<HttpClientRequest> postUrl(Uri url) => _wrap(_inner.postUrl(url));
+  Future<HttpClientRequest> postUrl(Uri url) => _wrap('POST', url, () => _inner.postUrl(url));
   @override
   Future<HttpClientRequest> put(String host, int port, String path) =>
-      _wrap(_inner.put(host, port, path));
+      _wrap('PUT', _uriOf(host, port, path), () => _inner.put(host, port, path));
   @override
-  Future<HttpClientRequest> putUrl(Uri url) => _wrap(_inner.putUrl(url));
+  Future<HttpClientRequest> putUrl(Uri url) => _wrap('PUT', url, () => _inner.putUrl(url));
   @override
   Future<HttpClientRequest> delete(String host, int port, String path) =>
-      _wrap(_inner.delete(host, port, path));
+      _wrap('DELETE', _uriOf(host, port, path), () => _inner.delete(host, port, path));
   @override
-  Future<HttpClientRequest> deleteUrl(Uri url) => _wrap(_inner.deleteUrl(url));
+  Future<HttpClientRequest> deleteUrl(Uri url) => _wrap('DELETE', url, () => _inner.deleteUrl(url));
   @override
   Future<HttpClientRequest> patch(String host, int port, String path) =>
-      _wrap(_inner.patch(host, port, path));
+      _wrap('PATCH', _uriOf(host, port, path), () => _inner.patch(host, port, path));
   @override
-  Future<HttpClientRequest> patchUrl(Uri url) => _wrap(_inner.patchUrl(url));
+  Future<HttpClientRequest> patchUrl(Uri url) => _wrap('PATCH', url, () => _inner.patchUrl(url));
   @override
   Future<HttpClientRequest> head(String host, int port, String path) =>
-      _wrap(_inner.head(host, port, path));
+      _wrap('HEAD', _uriOf(host, port, path), () => _inner.head(host, port, path));
   @override
-  Future<HttpClientRequest> headUrl(Uri url) => _wrap(_inner.headUrl(url));
+  Future<HttpClientRequest> headUrl(Uri url) => _wrap('HEAD', url, () => _inner.headUrl(url));
 
   @override
   bool get autoUncompress => _inner.autoUncompress;
@@ -157,12 +185,15 @@ class _CapturingHttpClient implements HttpClient {
 }
 
 class _CapturingRequest implements HttpClientRequest {
-  _CapturingRequest(this._inner, this._store, this._skipByZone)
+  _CapturingRequest(this._inner, this._store, this._skipByZone, this._plan)
     : _bodyCollector = BodyCollector(_store.config.maxBodyBytes);
 
   final HttpClientRequest _inner;
   final NetworkStore _store;
   final bool _skipByZone;
+
+  /// Latency-only simulation (the request itself is real); null otherwise.
+  final SimPlan? _plan;
   final BodyCollector _bodyCollector;
 
   bool _prepared = false;
@@ -194,18 +225,20 @@ class _CapturingRequest implements HttpClientRequest {
   Future<HttpClientResponse> close() async {
     _prepare();
     if (_skip) return _inner.close();
-    final body = _bodyCollector.decode(_inner.headers.contentType?.toString());
     final entry = _store.begin(
       source: NetworkSource.io,
       method: _inner.method,
       uri: _inner.uri,
       requestHeaders: _flatHeaders(_inner.headers),
-      requestBody: body,
+      requestBodyRaw: _bodyCollector.total == 0 ? null : _bodyCollector,
       requestBodySize: _bodyCollector.total,
       requestBodyTruncated: _bodyCollector.truncated,
+      simulation: _plan?.record,
     );
     if (entry == null) return _inner.close();
     try {
+      // Delay: before the request goes out.
+      if (_plan != null) await _plan.wait();
       final response = await _inner.close();
       return _CapturingResponse(response, _store, entry, _flatHeaders(response.headers));
     } catch (e) {
@@ -348,7 +381,8 @@ class _CapturingResponse extends Stream<List<int>> implements HttpClientResponse
           if (_entry.isPending) {
             _store.finish(
               _entry,
-              body: _collector.decode(_contentType),
+              bodyRaw: _collector.total == 0 ? null : _collector,
+              contentType: _contentType,
               size: _collector.total,
               truncated: _collector.truncated,
             );

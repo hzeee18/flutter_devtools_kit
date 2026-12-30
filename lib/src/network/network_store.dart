@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/devtools.dart';
 import '../core/devtools_config.dart';
 import '../core/ring_buffer.dart';
 import 'header_masker.dart';
 import 'network_entry.dart';
+import 'sim/network_sim_store.dart';
+import 'sim/sim_plan.dart';
 
 /// Ring buffer of recorded requests. All capture paths write here.
 class NetworkStore extends ChangeNotifier {
@@ -17,27 +20,70 @@ class NetworkStore extends ChangeNotifier {
 
   NetworkConfig get config => _config;
 
+  NetworkSimStore? _sim;
+
+  /// Network Simulation state, created on first use (a disabled kit never
+  /// touches it).
+  NetworkSimStore get sim => _sim ??= NetworkSimStore();
+
+  /// The plan for a request, or `null`. Allocates nothing while simulation was
+  /// never used or is off.
+  SimPlan? simPlan(Uri uri, String method) {
+    final s = _sim;
+    if (s == null || !Devtools.enabled) return null;
+    return s.plan(uri, method);
+  }
+
+  /// Switches simulation off (kit turned off at runtime / tests).
+  void resetSimulation() => _sim?.reset();
+
   /// Applies new settings (buffer size is trimmed immediately).
   void configure(NetworkConfig config) {
     _config = config;
     _buffer.capacity = config.maxEntries;
+    _recount();
     notifyListeners();
   }
 
-  /// Oldest first.
+  /// Snapshot, oldest first (a copy: use [view] when you only read).
   List<NetworkEntry> get entries => _buffer.toList();
+
+  /// Live read-only view, oldest first. No copy.
+  List<NetworkEntry> get view => _buffer.view;
 
   int get length => _buffer.length;
 
+  /// Flips only when the first failed request appears / the last one goes. The
+  /// floating menu listens to this instead of to the whole store.
+  final ValueNotifier<bool> hasFailures = ValueNotifier<bool>(false);
+
+  int _failed = 0;
+
   /// Entries that failed at transport level or returned status >= 400.
-  int get failedCount => _buffer.toList().where((e) => e.isError).length;
+  int get failedCount => _failed;
+
+  void _recount() {
+    var n = 0;
+    for (var i = 0; i < _buffer.length; i++) {
+      if (_buffer[i].isError) n++;
+    }
+    _failed = n;
+    hasFailures.value = n > 0;
+  }
+
+  void _bump(NetworkEntry e, bool wasError) {
+    final now = e.isError;
+    if (now == wasError) return;
+    _failed += now ? 1 : -1;
+    hasFailures.value = _failed > 0;
+  }
 
   /// Whether [uri] should be recorded at all.
   bool shouldCapture(Uri uri) => !(_config.ignoreUrl?.call(uri) ?? false);
 
   NetworkEntry? byId(int id) {
-    for (final e in _buffer.toList().reversed) {
-      if (e.id == id) return e;
+    for (var i = _buffer.length - 1; i >= 0; i--) {
+      if (_buffer[i].id == id) return _buffer[i];
     }
     return null;
   }
@@ -56,11 +102,13 @@ class NetworkStore extends ChangeNotifier {
     required Uri uri,
     Map<String, String> requestHeaders = const <String, String>{},
     String? requestBody,
+    Object? requestBodyRaw,
     int? requestBodySize,
     bool requestBodyTruncated = false,
     DateTime? startedAt,
+    NetworkSimulation? simulation,
   }) {
-    if (!shouldCapture(uri)) return null;
+    if (!Devtools.enabled || !shouldCapture(uri)) return null;
     final entry = NetworkEntry(
       id: _nextId++,
       source: source,
@@ -69,10 +117,14 @@ class NetworkStore extends ChangeNotifier {
       startedAt: startedAt ?? DateTime.now(),
       requestHeaders: _mask(requestHeaders),
       requestBody: requestBody,
+      requestBodyRaw: requestBodyRaw,
       requestBodySize: requestBodySize ?? requestBody?.length ?? 0,
+      bodyCap: _config.maxBodyBytes,
       requestBodyTruncated: requestBodyTruncated,
+      simulation: simulation,
     );
-    _buffer.add(entry);
+    final evicted = _buffer.add(entry);
+    if (evicted != null && evicted.isError) _failed--;
     notifyListeners();
     return entry;
   }
@@ -84,20 +136,36 @@ class NetworkStore extends ChangeNotifier {
     String? statusMessage,
     Map<String, String> headers = const <String, String>{},
   }) {
+    final was = entry.isError;
     entry
       ..statusCode = statusCode
       ..statusMessage = statusMessage
       ..responseHeaders = _mask(headers);
+    _bump(entry, was);
     notifyListeners();
   }
 
   /// Finishes an entry with its body.
-  void finish(NetworkEntry entry, {String? body, int? size, bool truncated = false}) {
-    entry
-      ..responseBody = body
-      ..responseSize = size ?? body?.length
-      ..responseBodyTruncated = truncated
-      ..endedAt = DateTime.now();
+  ///
+  /// [body] is already text; [bodyRaw] (a `BodyCollector` or any object) is
+  /// kept as is and only turned into text when a screen shows it.
+  void finish(
+    NetworkEntry entry, {
+    String? body,
+    Object? bodyRaw,
+    String? contentType,
+    int? size,
+    bool truncated = false,
+  }) {
+    if (bodyRaw != null) {
+      entry.setResponseRaw(bodyRaw, contentType: contentType, size: size, truncated: truncated);
+    } else {
+      entry
+        ..responseBody = body
+        ..responseSize = size ?? body?.length
+        ..responseBodyTruncated = truncated;
+    }
+    entry.endedAt = DateTime.now();
     notifyListeners();
   }
 
@@ -108,23 +176,36 @@ class NetworkStore extends ChangeNotifier {
     String? statusMessage,
     Map<String, String> headers = const <String, String>{},
     String? body,
+    Object? bodyRaw,
+    String? contentType,
     int? size,
     bool truncated = false,
   }) {
     responseStarted(entry, statusCode: statusCode, statusMessage: statusMessage, headers: headers);
-    finish(entry, body: body, size: size, truncated: truncated);
+    finish(
+      entry,
+      body: body,
+      bodyRaw: bodyRaw,
+      contentType: contentType,
+      size: size,
+      truncated: truncated,
+    );
   }
 
   /// Marks a transport-level failure.
   void fail(NetworkEntry entry, Object error) {
+    final was = entry.isError;
     entry
       ..error = error.toString()
       ..endedAt = DateTime.now();
+    _bump(entry, was);
     notifyListeners();
   }
 
   void clear() {
     _buffer.clear();
+    _failed = 0;
+    hasFailures.value = false;
     notifyListeners();
   }
 }

@@ -1,13 +1,14 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import '../core/devtools.dart';
+import '../core/json_utils.dart';
 import 'body_collector.dart';
 import 'network_dedupe.dart';
 import 'network_entry.dart';
 import 'network_store.dart';
+import 'sim/sim_plan.dart';
 
 /// `package:http` client wrapper that records requests.
 ///
@@ -27,15 +28,31 @@ class DevtoolsHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    // Kit off (release): pass through, touch nothing.
+    if (!Devtools.enabled) return _inner.send(request);
     final body = _requestBody(request);
+    // Network Simulation: null (and allocation-free) unless it is on.
+    final plan = _s.simPlan(request.url, request.method);
     final entry = _s.begin(
       source: NetworkSource.http,
       method: request.method,
       uri: request.url,
       requestHeaders: request.headers,
       requestBody: body,
-      requestBodySize: request.contentLength ?? (body == null ? 0 : utf8.encode(body).length),
+      requestBodySize: request.contentLength ?? (body == null ? 0 : JsonUtils.utf8Length(body)),
+      simulation: plan?.record,
     );
+    if (entry != null && plan != null) {
+      await plan.wait(); // delay: before the request goes out
+      if (plan.isTransportFailure) {
+        // What IOClient throws: ClientException + SocketException, or a
+        // TimeoutException. Recorded as simulated.
+        final error = SimErrors.httpError(plan.outcome, request.url);
+        _s.fail(entry, '${SimErrors.tag} $error');
+        throw error;
+      }
+      if (plan.isResponse) return _simulated(plan, entry, request);
+    }
 
     final http.StreamedResponse response;
     try {
@@ -69,7 +86,8 @@ class DevtoolsHttpClient extends http.BaseClient {
           if (entry.isPending) {
             _s.finish(
               entry,
-              body: collector.decode(contentType),
+              bodyRaw: collector.total == 0 ? null : collector,
+              contentType: contentType,
               size: collector.total,
               truncated: collector.truncated,
             );
@@ -87,6 +105,28 @@ class DevtoolsHttpClient extends http.BaseClient {
       isRedirect: response.isRedirect,
       persistentConnection: response.persistentConnection,
       reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  /// Forced status or mock: answers without touching the network.
+  http.StreamedResponse _simulated(SimPlan plan, NetworkEntry entry, http.BaseRequest request) {
+    final bytes = plan.bodyBytes;
+    _s.complete(
+      entry,
+      statusCode: plan.statusCode,
+      statusMessage: plan.reasonPhrase,
+      headers: plan.headers,
+      body: plan.body,
+      contentType: plan.headers['content-type'],
+      size: bytes.length,
+    );
+    return http.StreamedResponse(
+      Stream<List<int>>.value(bytes),
+      plan.statusCode,
+      contentLength: bytes.length,
+      request: request,
+      headers: plan.headers,
+      reasonPhrase: plan.reasonPhrase.isEmpty ? null : plan.reasonPhrase,
     );
   }
 

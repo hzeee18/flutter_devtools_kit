@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/devtools_strings.dart';
 import '../../core/devtools_theme.dart';
-import '../../core/json_utils.dart';
 import '../../core/ui/ui.dart';
 import '../../core/ui_utils.dart';
+import '../../core/value_formatter.dart';
 import '../curl_builder.dart';
 import '../network_entry.dart';
 import '../network_store.dart';
+import '../sim/ui/sim_pills.dart';
 
 /// Detail of one request: overview, request and response tabs.
 class NetworkDetailPage extends StatelessWidget {
@@ -26,6 +27,7 @@ class NetworkDetailPage extends StatelessWidget {
         appBar: DevtoolsAppBar(
           title: '${entry.method} ${entry.path}',
           actions: [
+            const DevtoolsTypesToggle(),
             DevtoolsIconButton(
               tooltip: s.copyCurl,
               icon: Icons.terminal,
@@ -59,12 +61,16 @@ class NetworkDetailPage extends StatelessWidget {
                 _Section(
                   headers: entry.requestHeaders,
                   body: entry.requestBody,
+                  pretty: entry.requestBodyPretty,
+                  typed: entry.requestBodyTyped,
                   size: entry.requestBodySize,
                   truncated: entry.requestBodyTruncated,
                 ),
                 _Section(
                   headers: entry.responseHeaders,
                   body: entry.responseBody,
+                  pretty: entry.responseBodyPretty,
+                  typed: entry.responseBodyTyped,
                   size: entry.responseSize,
                   truncated: entry.responseBodyTruncated,
                   error: entry.error,
@@ -109,9 +115,34 @@ class _Overview extends StatelessWidget {
       ('${s.response} ${s.size}', UiUtils.formatBytes(entry.responseSize), null, false),
       (s.source, entry.source.name, null, false),
     ];
+    final sim = entry.simulation;
     return ListView(
       padding: EdgeInsets.all(t.spacing.md),
       children: [
+        if (sim != null)
+          Container(
+            key: const ValueKey<String>('devtools_network_sim_note'),
+            margin: EdgeInsets.only(bottom: t.spacing.md),
+            padding: EdgeInsets.all(t.spacing.md),
+            decoration: BoxDecoration(
+              color: t.special.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(t.radius.md),
+              border: Border.all(color: t.special),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.simRuleApplied,
+                  style: t.label.copyWith(color: t.textPrimary, fontWeight: FontWeight.w700),
+                ),
+                SizedBox(height: t.spacing.xs),
+                SimPills(simulation: sim),
+                SizedBox(height: t.spacing.xs),
+                Text(s.simNoteSimulated, style: t.label.copyWith(color: t.textSecondary)),
+              ],
+            ),
+          ),
         for (final r in rows)
           DevtoolsKeyValueRow(
             label: r.$1,
@@ -135,6 +166,8 @@ class _Section extends StatelessWidget {
   const _Section({
     required this.headers,
     required this.body,
+    required this.pretty,
+    required this.typed,
     required this.size,
     required this.truncated,
     this.error,
@@ -142,6 +175,10 @@ class _Section extends StatelessWidget {
 
   final Map<String, String> headers;
   final String? body;
+
+  /// Memoized on the entry: built on the first display, not at capture.
+  final String? pretty;
+  final FormattedValue? typed;
   final int? size;
   final bool truncated;
   final String? error;
@@ -150,9 +187,11 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = DevtoolsStrings.of(context);
     final t = DevtoolsTheme.of(context);
-    final pretty = JsonUtils.tryPretty(body);
     final text = pretty ?? body;
     final mono = t.code;
+    // JSON bodies are shown field by field with their types; the copy button
+    // still copies the pretty text. Huge bodies stay plain text.
+    final json = typed;
     return ListView(
       padding: EdgeInsets.all(t.spacing.md),
       children: [
@@ -169,17 +208,7 @@ class _Section extends StatelessWidget {
           for (final e in headers.entries)
             Padding(
               padding: EdgeInsets.symmetric(vertical: t.spacing.xs / 2),
-              child: SelectableText.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${e.key}: ',
-                      style: mono.copyWith(fontWeight: FontWeight.w700, color: t.info),
-                    ),
-                    TextSpan(text: e.value, style: mono),
-                  ],
-                ),
-              ),
+              child: DevtoolsTypedRow(keyText: e.key, valueText: e.value, type: 'String'),
             ),
         SizedBox(height: t.spacing.md),
         const DevtoolsDivider(),
@@ -206,7 +235,9 @@ class _Section extends StatelessWidget {
               borderRadius: BorderRadius.circular(t.radius.md),
               border: Border.all(color: t.border),
             ),
-            child: SelectableText(text, style: mono),
+            child: json != null
+                ? DevtoolsValueView(value: json)
+                : SelectableText(text, style: mono),
           ),
       ],
     );
