@@ -87,10 +87,9 @@ import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
 void main() {
   Devtools.init(); // optional but recommended: installs capture hooks early
   runApp(
-    FlutterDevtoolsKit(
-      enabled: !kReleaseMode,
+    const FlutterDevtoolsKit(
       allowInRelease: false, // true only for QA builds
-      child: const MyApp(),
+      child: MyApp(),
     ),
   );
 }
@@ -103,7 +102,9 @@ Put the wrapper **above** `MaterialApp`. It brings its own `Overlay`,
 
 `Devtools.enabled` is resolved once (by `Devtools.init` or the wrapper): off in
 release unless `allowInRelease: true` (wrapper or `DevtoolsConfig`), and off
-when `enabled: false`. While off:
+when `enabled: false`. `allowInRelease` is the only release gate — do not also
+pass `enabled: !kReleaseMode`, or the kit switches itself off in exactly the
+QA build you meant to enable. While off:
 
 - the wrapper returns your `child` itself (no extra widget, no observer, no
   timer, no `HttpOverrides`, no `path_provider` call);

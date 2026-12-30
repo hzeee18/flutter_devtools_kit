@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/devtools.dart';
@@ -11,23 +10,21 @@ import 'devtools_hud.dart';
 ///
 /// ```dart
 /// void main() {
-///   runApp(FlutterDevtoolsKit(
-///     enabled: !kReleaseMode,
-///     child: const MyApp(),
-///   ));
+///   runApp(const FlutterDevtoolsKit(child: MyApp()));
 /// }
 /// ```
 ///
 /// Put it **above** `MaterialApp`: the kit brings its own `Overlay`,
 /// `Navigator`, `Localizations` and `Theme`, so it never depends on the app's.
 ///
-/// When disabled (or in release without [allowInRelease]) the widget returns
-/// [child] directly: no extra element, no hooks, no overhead.
+/// In release builds the kit is off unless [allowInRelease] is true. When off
+/// the widget returns [child] directly: no extra element, no hooks, no
+/// overhead.
 class FlutterDevtoolsKit extends StatefulWidget {
   const FlutterDevtoolsKit({
     super.key,
     required this.child,
-    this.enabled = !kReleaseMode,
+    this.enabled,
     this.allowInRelease = false,
     this.config,
     @visibleForTesting this.debugReleaseModeOverride,
@@ -35,8 +32,13 @@ class FlutterDevtoolsKit extends StatefulWidget {
 
   final Widget child;
 
-  /// Master switch. Defaults to `!kReleaseMode`.
-  final bool enabled;
+  /// Master switch. When null (the default) the kit is on, and whether it
+  /// survives a release build is decided by [allowInRelease] alone.
+  ///
+  /// Pass `false` to force it off. Do **not** pass `!kReleaseMode`: that is a
+  /// second, silent release gate on top of [allowInRelease], and it is what
+  /// made `allowInRelease: true` look like it had no effect in release builds.
+  final bool? enabled;
 
   /// Lets the kit run in release builds (e.g. QA builds). Off by default.
   final bool allowInRelease;
@@ -78,7 +80,7 @@ class _FlutterDevtoolsKitState extends State<FlutterDevtoolsKit> with WidgetsBin
   void _syncActive() {
     // Off: this is the whole cost. No store, no observer, no hook, no timer.
     _active = Devtools.activate(
-      enabled: widget.enabled,
+      enabled: widget.enabled ?? true,
       allowInRelease: widget.allowInRelease,
       config: widget.config,
       releaseMode: widget.debugReleaseModeOverride,

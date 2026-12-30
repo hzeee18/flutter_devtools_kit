@@ -141,6 +141,46 @@ void main() {
       expect(find.byKey(const ValueKey<String>('devtools_radial_main')), findsNothing);
     });
 
+    // Reported from a QA build: `allowInRelease: true` had no effect, because
+    // the wrapper's own `enabled` default was `!kReleaseMode` and `isActive`
+    // returns early on it. The default must carry no release-mode decision.
+    test('the master switch has no release-mode-dependent default', () {
+      const kit = FlutterDevtoolsKit(child: SizedBox());
+      expect(kit.enabled, isNull);
+    });
+
+    testWidgets('release + allowInRelease, master switch untouched: on', (tester) async {
+      await tester.pumpWidget(
+        const FlutterDevtoolsKit(
+          debugReleaseModeOverride: true,
+          allowInRelease: true,
+          child: MaterialApp(home: SizedBox()),
+        ),
+      );
+      expect(Devtools.enabled, isTrue);
+    });
+
+    testWidgets('release + config allowInRelease, master switch untouched: on', (tester) async {
+      await tester.pumpWidget(
+        const FlutterDevtoolsKit(
+          debugReleaseModeOverride: true,
+          config: DevtoolsConfig(allowInRelease: true),
+          child: MaterialApp(home: SizedBox()),
+        ),
+      );
+      expect(Devtools.enabled, isTrue);
+    });
+
+    testWidgets('release without allowInRelease stays off', (tester) async {
+      await tester.pumpWidget(
+        const FlutterDevtoolsKit(
+          debugReleaseModeOverride: true,
+          child: MaterialApp(home: SizedBox()),
+        ),
+      );
+      expect(Devtools.enabled, isFalse);
+    });
+
     testWidgets('enabled: false is just as cheap', (tester) async {
       const child = SizedBox();
       await tester.pumpWidget(const FlutterDevtoolsKit(enabled: false, child: child));

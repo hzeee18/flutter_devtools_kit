@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show HttpClient;
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
@@ -52,13 +51,7 @@ void main() {
 
       await _registerDatabases();
 
-      runApp(
-        FlutterDevtoolsKit(
-          enabled: !kReleaseMode,
-          allowInRelease: false,
-          child: const ExampleApp(),
-        ),
-      );
+      runApp(const FlutterDevtoolsKit(allowInRelease: false, child: ExampleApp()));
     },
     (error, stack) =>
         Devtools.log('Uncaught', level: LogLevel.error, error: error, stackTrace: stack),
