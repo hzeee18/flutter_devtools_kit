@@ -1,8 +1,8 @@
 name: flutter_devtools_kit
 description: >-
-  Private in-app debug toolkit for Flutter: a draggable radial floating menu
-  with Network inspector, Logs console, DB browser (db_lens), Xray (QA
-  widget identifier inspector + CLI generator) and Router inspector.
+  In-app debug toolkit for Flutter: a draggable radial menu with network
+  inspector, logs console, DB browser, route inspector and a QA widget-id
+  inspector with a CLI generator.
 version: 0.1.0
 repository: https://github.com/hzeee18/flutter_devtools_kit
 homepage: https://github.com/hzeee18/flutter_devtools_kit
