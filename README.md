@@ -6,7 +6,7 @@ floating button that fans out a radial menu with six tools:
 | Tool | What it does |
 |------|--------------|
 | **Network** | Captures Dio, `package:http` and plain `dart:io` requests. Search, filter, detail view, copy as cURL. |
-| **Logs** | App log console with levels, tags, search, mute patterns, optional console capture, copy / share. |
+| **Logs** | App log console with levels, tags, search, mute patterns, optional console capture, copy / share. Carries a **Build Information** panel: what the toolkit can detect plus whatever the app passes in `LogsConfig.extraReportInfo`. |
 | **DB** | Embeds [`db_lens`](https://pub.dev/packages/db_lens) to browse SQLite and SharedPreferences. |
 | **Xray** | QA widget identifier inspector (on-screen ID badges), pick-on-device selection, and a CLI that injects identifiers only for the widgets you picked (or, as a fallback, by widget type). |
 | **Router** | Live navigation stack and route history with parsed path / query params and arguments. Plain Navigator out of the box; go_router / auto_route optional. |
@@ -23,7 +23,7 @@ Three lines get you everything (Network, Logs, DB, Xray, Router):
 
 ```yaml
 dev_dependencies:
-  flutter_devtools_kit: ^0.2.0
+  flutter_devtools_kit: ^0.3.0
 ```
 
 ```dart
@@ -185,8 +185,47 @@ friends are masked as `***` by default (also in cURL output).
 
 Fault injection so QA can test slow networks, failures and odd responses
 **without touching the backend**. Open **Simulation** in the floating menu.
-Scope is **global**: one set of rules applies to every request (no per-endpoint
-rules). Everything is **off by default**.
+Everything is **off by default**.
+
+A request gets exactly one effect: **let it through**, **fail the connection**
+(no connectivity, connection/receive timeout, refused, no route) or **answer
+with a response** (any status, your own headers and body). A **delay** can be
+added on top of any of them — except an offline request, which never leaves.
+
+Delay presets, slowest first: **2G**, **Edge**, **Slow 3G**, **3G**, **4G**,
+**Wi-Fi**. Each adds jitter so the latency is not suspiciously uniform; the
+Delay and Jitter fields set any other value.
+
+### Per-endpoint rules
+
+Rules can target one endpoint instead of every request. The quickest way to
+make one is from a request you have just seen: open it in **Network** and tap
+**Simulate this endpoint** — the pattern arrives filled in.
+
+A pattern that starts with `/` is a **path** and matches on any host. Any other
+pattern is matched against `host + path`. Either way the scheme, the port and
+the query string are left out, so a rule survives a move between environments.
+`*` stands for any run of characters, `/` included; everything else is literal.
+
+```
+GET  /api/users/*        that path on any host
+Any  api.foo.com/*       every method on that host
+POST */checkout          any host, that exact path
+GET  a.co/api/users/42   one request, one environment
+```
+
+The method is picked from chips (Any, GET, POST, PUT, PATCH, DELETE), so
+`GET /users` and `POST /users` can be given different rules.
+
+Rules are tried top to bottom and **the first match wins** — later rules are
+not consulted. A rule that matches but simulates nothing still wins, which is
+how you let one endpoint through while everything else fails. When no rule
+matches, the settings under **Everything else** apply, exactly as before.
+
+A simulated response carries the pattern that claimed it in its SIM pill, so
+with several rules in play you can see which one fired.
+
+Rules live in memory: they are gone after a restart.
 
 | Rule | What it does |
 |------|--------------|

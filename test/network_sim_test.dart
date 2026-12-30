@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
+import 'package:flutter_devtools_kit/src/network/sim/ui/sim_pills.dart';
 // Plain `test` only: a widget binding would replace the HttpOverrides under test.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -254,7 +255,10 @@ void main() {
       expect(a.calls, 0);
       final entry = Devtools.network.entries.single;
       expect(entry.statusCode, 503);
-      expect(entry.simulation!.outcome, SimOutcome.status);
+      // A forced status is folded into `mock` on the way in: one representation
+      // for "a response we made up", so the page cannot edit one while the
+      // other fires. The status and body are unchanged.
+      expect(entry.simulation!.outcome, SimOutcome.mock);
       dio.close();
     });
 
@@ -425,7 +429,7 @@ void main() {
       await expectLater(dio.get<dynamic>('/x'), throwsA(isA<DioException>()));
       final e = Devtools.network.entries.single;
       expect(e.isSimulated, isTrue);
-      expect(e.simulation!.outcome, SimOutcome.status);
+      expect(e.simulation!.outcome, SimOutcome.mock);
       expect(e.simulation!.statusCode, 500);
       expect(e.simulation!.delay, const Duration(milliseconds: 20));
       expect(Devtools.network.failedCount, 1);
@@ -612,6 +616,278 @@ void main() {
       for (final e in SimEffect.values) {
         expect(start.withEffect(e).delay.enabled, isTrue, reason: 'delay survives $e');
       }
+    });
+  });
+
+  group('provenance: which rule simulated a request', () {
+    test('the record says which pattern matched', () {
+      const plan = SimPlan(delay: Duration.zero, outcome: SimOutcome.mock, pattern: '*/users');
+      expect(plan.record.pattern, '*/users');
+    });
+
+    test('a global rule leaves the pattern null', () {
+      const plan = SimPlan(delay: Duration.zero, outcome: SimOutcome.mock);
+      expect(plan.record.pattern, isNull);
+    });
+
+    test('the pills name the pattern so several rules stay tellable apart', () {
+      const s = DevtoolsStringsEn();
+      const sim = NetworkSimulation(outcome: SimOutcome.mock, statusCode: 200, pattern: '*/users');
+      expect(SimPills.labels(s, sim).any((l) => l.contains('*/users')), isTrue);
+      const global = NetworkSimulation(outcome: SimOutcome.mock, statusCode: 200);
+      expect(SimPills.labels(s, global).any((l) => l.contains('matched')), isFalse);
+    });
+  });
+
+  group('endpoint rules in the store', () {
+    test('the first matching rule wins and the rest are not consulted', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 201)),
+        ),
+      );
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 500)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.statusCode, 201);
+    });
+
+    test('a rule that simulates nothing still stops the search', () {
+      // "let this one endpoint through while everything else fails"
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/health')));
+      // The rule wins, so the global offline never applies to it. The plan is
+      // still recorded, so the tester can see which rule let it through.
+      final health = s.plan(Uri.parse('https://a.co/health'), 'GET')!;
+      expect(health.outcome, SimOutcome.none);
+      expect(health.skipsNetwork, isFalse);
+      expect(s.plan(Uri.parse('https://a.co/other'), 'GET')!.outcome, SimOutcome.offline);
+    });
+
+    test('a disabled rule is skipped', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+          enabled: false,
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET'), isNull);
+    });
+
+    test('no rule matching falls back to the global rules', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      expect(s.plan(Uri.parse('https://a.co/orders'), 'GET')!.outcome, SimOutcome.offline);
+    });
+
+    test('the plan carries the pattern that matched, and null for the global rule', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.pattern, '*/users');
+      expect(s.plan(Uri.parse('https://a.co/orders'), 'GET')!.pattern, isNull);
+    });
+
+    test('rules can be reordered, which changes which one wins', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 201)),
+        ),
+      );
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 500)),
+        ),
+      );
+      s.moveEndpointRule(1, 0);
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET')!.statusCode, 500);
+    });
+
+    test('a rule can be edited in place and removed', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      s.updateEndpointRule(0, const SimEndpointRule(matcher: SimMatcher(pattern: '*/orders')));
+      expect(s.endpointRules.single.matcher.pattern, '*/orders');
+      s.removeEndpointRule(0);
+      expect(s.endpointRules, isEmpty);
+    });
+
+    test('every change notifies listeners', () {
+      final s = NetworkSimStore();
+      var beats = 0;
+      s.addListener(() => beats++);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/a')));
+      s.updateEndpointRule(0, const SimEndpointRule(matcher: SimMatcher(pattern: '*/b')));
+      s.moveEndpointRule(0, 0);
+      s.removeEndpointRule(0);
+      expect(beats, 4);
+    });
+
+    test('reset clears the endpoint rules too', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/x')));
+      s.reset();
+      expect(s.endpointRules, isEmpty);
+    });
+
+    test('the master switch still rules: off means no rule fires', () {
+      final s = NetworkSimStore();
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+        ),
+      );
+      expect(s.plan(Uri.parse('https://a.co/users'), 'GET'), isNull);
+    });
+  });
+
+  group('delay presets cover the network types a tester names', () {
+    test('each preset is enabled and ordered slowest to fastest', () {
+      final presets = <SimDelayRule>[
+        SimDelayRule.twoG,
+        SimDelayRule.edge,
+        SimDelayRule.slow3g,
+        SimDelayRule.threeG,
+        SimDelayRule.fourG,
+        SimDelayRule.wifi,
+      ];
+      for (final p in presets) {
+        expect(p.enabled, isTrue, reason: 'picking a preset turns the delay on');
+      }
+      for (var i = 1; i < presets.length; i++) {
+        expect(
+          presets[i].delay,
+          lessThan(presets[i - 1].delay),
+          reason: 'presets[$i] should be faster than the one before it',
+        );
+      }
+    });
+
+    test('every preset jitters, so latency is not suspiciously uniform', () {
+      for (final p in <SimDelayRule>[
+        SimDelayRule.twoG,
+        SimDelayRule.edge,
+        SimDelayRule.slow3g,
+        SimDelayRule.threeG,
+        SimDelayRule.fourG,
+        SimDelayRule.wifi,
+      ]) {
+        expect(p.jitter, greaterThan(Duration.zero));
+        expect(p.jitter, lessThan(p.delay), reason: 'jitter must not swamp the delay');
+      }
+    });
+  });
+
+  group('rules arriving from outside are normalised to one armed effect', () {
+    test('a 0.2.0 forced status becomes the response the page edits', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.configure(
+        enabled: true,
+        rules: const SimRules(
+          error: SimErrorRule(
+            enabled: true,
+            kind: SimErrorKind.status,
+            statusCode: 503,
+            body: 'nope',
+          ),
+        ),
+      );
+      final r = s.rules;
+      expect(r.effect, SimEffect.respond);
+      expect(r.mock.enabled, isTrue, reason: 'the page edits mock, so that is what must hold it');
+      expect(r.mock.statusCode, 503);
+      expect(r.mock.body, 'nope');
+      expect(r.error.enabled, isFalse);
+
+      // Behaviour is unchanged: the app still gets its 503.
+      final plan = s.plan(Uri.parse('https://a.co/x'), 'GET')!;
+      expect(plan.statusCode, 503);
+      expect(plan.body, 'nope');
+    });
+
+    test('editing the status afterwards changes what actually fires', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.configure(
+        enabled: true,
+        rules: const SimRules(
+          error: SimErrorRule(enabled: true, kind: SimErrorKind.status, statusCode: 503),
+        ),
+      );
+      s.update(s.rules.copyWith(mock: s.rules.mock.copyWith(statusCode: 404)));
+      expect(s.plan(Uri.parse('https://a.co/x'), 'GET')!.statusCode, 404);
+    });
+
+    test('offline and mock cannot both stay armed through update()', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true, mock: SimMockRule(enabled: true)));
+      expect(s.rules.offline, isTrue);
+      expect(s.rules.mock.enabled, isFalse, reason: 'offline wins, so mock must not look armed');
+      expect(s.rules.effect, SimEffect.fail);
+    });
+
+    test('configure normalises too', () {
+      final s = NetworkSimStore();
+      s.configure(
+        enabled: true,
+        rules: const SimRules(
+          offline: true,
+          error: SimErrorRule(enabled: true),
+          mock: SimMockRule(enabled: true),
+        ),
+      );
+      expect(s.rules.error.enabled, isFalse);
+      expect(s.rules.mock.enabled, isFalse);
+      expect(s.rules.effect, SimEffect.fail);
+    });
+
+    test('a transport failure is left exactly as it was', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      const rules = SimRules(
+        error: SimErrorRule(enabled: true, kind: SimErrorKind.noRoute),
+        delay: SimDelayRule(enabled: true),
+      );
+      s.update(rules);
+      expect(s.rules.error.kind, SimErrorKind.noRoute);
+      expect(s.rules.error.enabled, isTrue);
+      expect(s.rules.delay.enabled, isTrue);
+    });
+  });
+
+  group('a rule that lets a request through still says it fired', () {
+    test('the plan records the pattern even when nothing is simulated', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(offline: true));
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '/health')));
+      final plan = s.plan(Uri.parse('https://a.co/health'), 'GET');
+      expect(plan, isNotNull, reason: 'a matched rule must be visible, not silent');
+      expect(plan!.pattern, '/health');
+      expect(plan.outcome, SimOutcome.none);
+      expect(plan.skipsNetwork, isFalse, reason: 'the request still goes out for real');
+      expect(plan.delay, Duration.zero);
+    });
+
+    test('no rule matching and nothing global stays null', () {
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '/health')));
+      expect(s.plan(Uri.parse('https://a.co/other'), 'GET'), isNull);
     });
   });
 }

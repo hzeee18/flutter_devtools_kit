@@ -116,6 +116,7 @@ abstract class DevtoolsStrings {
   String get allTags;
   String get logsCaptureConsole;
   String get logsCaptureConsoleHint;
+  String get logsBuildInfo;
   String get logsFilters;
   String get logsMuteHint;
   String get sourceApp;
@@ -298,12 +299,36 @@ abstract class DevtoolsStrings {
   String get simPassThroughHint;
   String get simDelayIgnored;
   String get simIdleBanner;
+  String simMatched(String pattern);
+  String simSummaryRules(int count);
+  String get simSimulateThis;
+  String get simRuleAdded;
+  String get simRuleAddedOff;
+  String get simRulesTitle;
+  String get simRulesEmpty;
+  String get simAddRule;
+  String get simGlobalTitle;
+  String get simGlobalHint;
+  String get simRuleDelete;
+  String get simRuleMoveUp;
+  String get simRuleMoveDown;
+  String get simRuleTitle;
+  String get simRulePattern;
+  String get simRulePatternHint;
+  String get simRuleMethod;
+  String get simMethodAny;
+  String get simRuleSave;
+  String get simRuleCancel;
   String get simOffline;
   String get simOfflineHint;
   String get simDelay;
   String get simDelayHint;
   String get simPresetSlow3g;
   String get simPreset2g;
+  String get simPresetEdge;
+  String get simPreset3g;
+  String get simPreset4g;
+  String get simPresetWifi;
   String get simPreset500;
   String get simPreset2s;
   String get simDelayMs;
@@ -448,6 +473,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   @override
   String get logsCaptureConsoleHint =>
       'debugPrint, print and Flutter errors. Off by default, nothing is buffered when off.';
+  @override
+  String get logsBuildInfo => 'Build Information';
   @override
   String get logsFilters => 'Filters';
   @override
@@ -822,6 +849,47 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   @override
   String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
   @override
+  String simMatched(String pattern) => 'matched $pattern';
+  @override
+  String simSummaryRules(int count) => count == 1 ? '1 endpoint rule' : '\$count endpoint rules';
+  @override
+  String get simRuleAdded => 'Rule added.';
+  @override
+  String get simRuleAddedOff => 'Rule added — turn Simulation on to use it.';
+  @override
+  String get simSimulateThis => 'Simulate this endpoint';
+  @override
+  String get simRulesTitle => 'Endpoint rules';
+  @override
+  String get simRulesEmpty => 'No endpoint rules. The settings below apply to every request.';
+  @override
+  String get simAddRule => 'Add rule';
+  @override
+  String get simGlobalTitle => 'Everything else';
+  @override
+  String get simGlobalHint => 'Used when no rule above matches.';
+  @override
+  String get simRuleDelete => 'Delete rule';
+  @override
+  String get simRuleMoveUp => 'Move up';
+  @override
+  String get simRuleMoveDown => 'Move down';
+  @override
+  String get simRuleTitle => 'Endpoint rule';
+  @override
+  String get simRulePattern => 'URL pattern';
+  @override
+  String get simRulePatternHint =>
+      'Starts with / = any host. * matches anything. Query and port are ignored.';
+  @override
+  String get simRuleMethod => 'Method';
+  @override
+  String get simMethodAny => 'Any';
+  @override
+  String get simRuleSave => 'Save';
+  @override
+  String get simRuleCancel => 'Cancel';
+  @override
   String get simOffline => 'Offline';
   @override
   String get simOfflineHint => 'Every request fails at once, as with no connectivity.';
@@ -833,6 +901,14 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simPresetSlow3g => 'Slow 3G';
   @override
   String get simPreset2g => '2G';
+  @override
+  String get simPresetEdge => 'Edge';
+  @override
+  String get simPreset3g => '3G';
+  @override
+  String get simPreset4g => '4G';
+  @override
+  String get simPresetWifi => 'Wi-Fi';
   @override
   String get simPreset500 => '500 ms';
   @override
@@ -1009,6 +1085,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
   @override
   String get logsCaptureConsoleHint =>
       'debugPrint, print, dan error Flutter. Mati secara default, saat mati tidak ada yang disimpan.';
+  @override
+  String get logsBuildInfo => 'Informasi Build';
   @override
   String get logsFilters => 'Filter';
   @override
@@ -1385,6 +1463,48 @@ class DevtoolsStringsId extends DevtoolsStrings {
   @override
   String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
   @override
+  String simMatched(String pattern) => 'cocok $pattern';
+  @override
+  String simSummaryRules(int count) => '\$count aturan endpoint';
+  @override
+  String get simRuleAdded => 'Aturan ditambahkan.';
+  @override
+  String get simRuleAddedOff => 'Aturan ditambahkan — nyalakan Simulation untuk memakainya.';
+  @override
+  String get simSimulateThis => 'Simulasikan endpoint ini';
+  @override
+  String get simRulesTitle => 'Aturan per endpoint';
+  @override
+  String get simRulesEmpty =>
+      'Belum ada aturan per endpoint. Setelan di bawah berlaku untuk semua request.';
+  @override
+  String get simAddRule => 'Tambah aturan';
+  @override
+  String get simGlobalTitle => 'Selain itu';
+  @override
+  String get simGlobalHint => 'Dipakai kalau tidak ada aturan di atas yang cocok.';
+  @override
+  String get simRuleDelete => 'Hapus aturan';
+  @override
+  String get simRuleMoveUp => 'Naikkan';
+  @override
+  String get simRuleMoveDown => 'Turunkan';
+  @override
+  String get simRuleTitle => 'Aturan endpoint';
+  @override
+  String get simRulePattern => 'Pola URL';
+  @override
+  String get simRulePatternHint =>
+      'Diawali / = host apa pun. * cocok apa saja. Query dan port diabaikan.';
+  @override
+  String get simRuleMethod => 'Method';
+  @override
+  String get simMethodAny => 'Semua';
+  @override
+  String get simRuleSave => 'Simpan';
+  @override
+  String get simRuleCancel => 'Batal';
+  @override
   String get simOffline => 'Offline';
   @override
   String get simOfflineHint => 'Semua request langsung gagal, seperti tanpa koneksi.';
@@ -1396,6 +1516,14 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simPresetSlow3g => '3G lambat';
   @override
   String get simPreset2g => '2G';
+  @override
+  String get simPresetEdge => 'Edge';
+  @override
+  String get simPreset3g => '3G';
+  @override
+  String get simPreset4g => '4G';
+  @override
+  String get simPresetWifi => 'Wi-Fi';
   @override
   String get simPreset500 => '500 ms';
   @override

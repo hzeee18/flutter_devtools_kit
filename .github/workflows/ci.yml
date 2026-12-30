@@ -1,8 +1,9 @@
 name: CI
 
+# Every branch: a feature branch is exactly where a break should surface,
+# before it reaches main.
 on:
   push:
-    branches: [main, 'release/**']
   pull_request:
 
 jobs:

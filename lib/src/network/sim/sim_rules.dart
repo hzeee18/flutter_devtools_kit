@@ -38,6 +38,29 @@ class SimDelayRule {
     delay: Duration(milliseconds: 3500),
     jitter: Duration(milliseconds: 1000),
   );
+  static const SimDelayRule edge = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 1600),
+    jitter: Duration(milliseconds: 500),
+  );
+  static const SimDelayRule threeG = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 700),
+    jitter: Duration(milliseconds: 200),
+  );
+  static const SimDelayRule fourG = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 170),
+    jitter: Duration(milliseconds: 60),
+  );
+  static const SimDelayRule wifi = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 40),
+    jitter: Duration(milliseconds: 15),
+  );
+
+  /// Kept for apps already setting them; the page offers named network types
+  /// instead, and the Delay / Jitter fields cover any other value.
   static const SimDelayRule ms500 = SimDelayRule(enabled: true, delay: Duration(milliseconds: 500));
   static const SimDelayRule s2 = SimDelayRule(enabled: true, delay: Duration(seconds: 2));
 
@@ -243,6 +266,29 @@ class SimRules {
       mock: mock.copyWith(enabled: true),
     ),
   };
+
+  /// These rules with exactly one effect armed, and a forced status folded
+  /// into [mock].
+  ///
+  /// Rules can arrive from app code (`DevtoolsConfig.networkSim`, `update`,
+  /// `configure`) with two effects set at once, or using 0.2.0's
+  /// `SimErrorKind.status` — which does the same thing as a mock but is a
+  /// different field, so the page would edit one while the other fired.
+  /// Normalising on the way in means what is on screen is always what runs.
+  /// Behaviour is preserved: the same status and body still come back.
+  SimRules get normalized {
+    // Same order plan() resolves in, or normalising would change which effect
+    // wins: offline beats a forced status, not the other way round.
+    if (offline) return withFailure(SimFailure.offline);
+    if (error.enabled && error.kind == SimErrorKind.status) {
+      return SimRules(
+        delay: delay,
+        error: error.copyWith(enabled: false),
+        mock: mock.copyWith(enabled: true, statusCode: error.statusCode, body: error.body),
+      );
+    }
+    return withEffect(effect);
+  }
 
   /// Same rules failing with [choice]. Implies [SimEffect.fail].
   SimRules withFailure(SimFailure choice) => SimRules(

@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- **Per-endpoint simulation.** Rules can target one endpoint instead of every
+  request. A pattern starting with `/` matches that path on any host; any other
+  pattern matches `host + path`. `*` is the only wildcard, and the scheme, port
+  and query string are not part of the match. Rules are tried in order
+  and the first match wins, including when it simulates nothing — which is how
+  one endpoint is let through while the rest fail. With no match, the global
+  rules apply as before. A simulated response names the pattern that claimed it
+  in its SIM pill. Rules are created from a request in **Network** via
+  **Simulate this endpoint**, with the pattern filled in, or by hand on the
+  Simulation page. The method is chosen from chips, so `GET /users` and
+  `POST /users` can be given different rules. They are not persisted across
+  restarts.
+- **The Simulation page asks one question instead of offering four switches.**
+  Offline, Force error and Mock response were resolved in a fixed order, so two
+  of them armed meant one was silently ignored; a forced status and a mock were
+  also the same thing. The page now offers one choice — let it through, fail the
+  connection, answer with a response — with the failure kinds as a second pick.
+  Delay stays separate and says so when an offline request would discard it.
+- Delay presets are named network types — 2G, Edge, Slow 3G, 3G, 4G, Wi-Fi —
+  each with jitter, instead of two profiles and two raw millisecond values.
+  `SimDelayRule.ms500` and `.s2` still exist for apps that set them.
+- The banner no longer claims requests are being altered when the master switch
+  is on but nothing applies.
+- **Build Information on the Logs page.** Build mode, platform, OS and Dart
+  version and locale — plus anything the app supplies through
+  `LogsConfig.extraReportInfo`, such as its version, flavor or the signed-in
+  tester — are now on screen instead of only inside a copied crash report.
+  Collapsed by default, with a one-line summary, and copyable. The panel and
+  the report read the same map (`DevtoolsLogger.buildInfo`), so they cannot
+  drift apart. No new dependency: the app passes what only it knows.
+- Logs: an entry clipped by line wrapping can now always be expanded. The
+  affordance used to be guessed from the character count, so a short message
+  that wrapped past three lines was cut with no way to open it.
+- Xray: the locate highlight keeps pulsing instead of freezing after its entry
+  animation, and the Custom ID and Naming fields no longer lose backspace on
+  Android keyboards.
+- Xray: the radial menu steps away from a screen edge while open, so six items
+  sit on a full ring (~72px) instead of a wide arc (~139px).
+
+### Behaviour changes
+
+- A forced status (`SimErrorKind.status`) is folded into `mock` when rules
+  arrive through `update`, `configure` or `DevtoolsConfig.networkSim`. The
+  status and body served are unchanged, but the request is now recorded as
+  `SimOutcome.mock` rather than `SimOutcome.status`, so its SIM pill reads
+  "mocked 503". One representation means the page cannot show one thing while
+  another fires.
+- Rules reaching the store are normalised to a single armed effect, in the
+  order `plan()` already resolved them. Setting, say, `offline` and `mock`
+  together no longer leaves `mock` looking armed while offline runs.
+
+### Breaking for custom strings
+
+`DevtoolsStrings` is abstract, and this release adds members to it. An app
+passing its own implementation to `DevtoolsStrings.resolve(custom: ...)` must
+implement them to compile. `DevtoolsStringsEn` and `DevtoolsStringsId` already
+have them.
+
+`SimRules`, `SimErrorKind`, `SimMockRule`, `NetworkSimStore.rules` and
+`SimRuleSource` keep their shapes and behaviour.
+
 ## 0.2.0 - 2026-12-30
 
 - **Network Simulation** (6th tool, "Simulation" in the menu): global fault injection

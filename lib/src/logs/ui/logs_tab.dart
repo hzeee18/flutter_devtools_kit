@@ -10,6 +10,7 @@ import '../../core/value_formatter.dart';
 import '../devtools_logger.dart';
 import '../log_entry.dart';
 import '../log_filter.dart';
+import 'build_info_panel.dart';
 import 'log_files_page.dart';
 
 /// Console UI: source / level / tag filters, search, mute patterns,
@@ -74,6 +75,8 @@ class _LogsTabState extends State<LogsTab> {
               title: s.logsCaptureConsole,
               subtitle: s.logsCaptureConsoleHint,
             ),
+            const DevtoolsDivider(),
+            BuildInfoPanel(logger: widget.logger),
             const DevtoolsDivider(),
             DevtoolsToolbar(
               children: [
