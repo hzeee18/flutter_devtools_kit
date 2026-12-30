@@ -289,6 +289,15 @@ abstract class DevtoolsStrings {
   String simSummaryDelay(int ms, int jitterMs);
   String simSummaryError(SimErrorKind kind, int statusCode);
   String simSummaryMock(int statusCode);
+  String get simEffectTitle;
+  String get simFail;
+  String get simFailHint;
+  String get simRespond;
+  String get simRespondHint;
+  String get simPassThrough;
+  String get simPassThroughHint;
+  String get simDelayIgnored;
+  String get simIdleBanner;
   String get simOffline;
   String get simOfflineHint;
   String get simDelay;
@@ -794,6 +803,24 @@ class DevtoolsStringsEn extends DevtoolsStrings {
       'Forced ${kind == SimErrorKind.status ? '$statusCode' : simErrorKindLabel(kind).toLowerCase()}';
   @override
   String simSummaryMock(int statusCode) => 'Mock $statusCode';
+  @override
+  String get simFail => 'Fail the connection';
+  @override
+  String get simFailHint => 'The request never gets an answer.';
+  @override
+  String get simRespond => 'Answer with a response';
+  @override
+  String get simRespondHint => 'Any status, with your own body. Nothing is sent.';
+  @override
+  String get simEffectTitle => 'When a request happens';
+  @override
+  String get simPassThrough => 'Let it through';
+  @override
+  String get simPassThroughHint => 'The request goes out for real.';
+  @override
+  String get simDelayIgnored => 'Not applied: an offline request never leaves.';
+  @override
+  String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
   @override
   String get simOffline => 'Offline';
   @override
@@ -1339,6 +1366,24 @@ class DevtoolsStringsId extends DevtoolsStrings {
       'Paksa ${kind == SimErrorKind.status ? '$statusCode' : simErrorKindLabel(kind).toLowerCase()}';
   @override
   String simSummaryMock(int statusCode) => 'Mock $statusCode';
+  @override
+  String get simFail => 'Gagalkan koneksinya';
+  @override
+  String get simFailHint => 'Request tidak pernah dapat jawaban.';
+  @override
+  String get simRespond => 'Jawab dengan response';
+  @override
+  String get simRespondHint => 'Status apa pun, dengan body buatanmu. Tidak ada yang dikirim.';
+  @override
+  String get simEffectTitle => 'Kalau ada request';
+  @override
+  String get simPassThrough => 'Biarkan lewat';
+  @override
+  String get simPassThroughHint => 'Request dikirim sungguhan.';
+  @override
+  String get simDelayIgnored => 'Tidak dipakai: request offline tidak pernah berangkat.';
+  @override
+  String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
   @override
   String get simOffline => 'Offline';
   @override

@@ -242,7 +242,30 @@ class _LogTile extends StatefulWidget {
 }
 
 class _LogTileState extends State<_LogTile> {
+  /// Lines shown before a message is cut.
+  static const int _collapsedLines = 3;
+
   bool _expanded = false;
+
+  /// Whether this entry has anything hidden. Written while the message is laid
+  /// out and read when the row is tapped, which happens after that frame, so
+  /// the tap always sees the measured value.
+  bool _canExpand = false;
+
+  /// Whether [text] needs more than [_collapsedLines] at [maxWidth]. Measuring
+  /// beats guessing from the character count: a short single-line message still
+  /// wraps past three lines on a narrow screen.
+  static bool _isClipped(BuildContext context, String text, TextStyle style, double maxWidth) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: _collapsedLines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final exceeded = painter.didExceedMaxLines;
+    painter.dispose();
+    return exceeded;
+  }
 
   /// Built the first time the tile is expanded, then reused.
   late final FormattedValue _errorValue = DevtoolsValueFormatter.format(widget.entry.error);
@@ -253,81 +276,88 @@ class _LogTileState extends State<_LogTile> {
     final t = DevtoolsTheme.of(context);
     final e = widget.entry;
     final color = t.levelColor(e.level);
-    // A short but multi-line message (bloc/riverpod blocks) is clipped at
-    // `maxLines: 3` too, so it has to be expandable as well.
-    final hasMore =
-        e.stackTrace != null ||
-        e.error != null ||
-        e.message.length > 160 ||
-        '\n'.allMatches(e.message).length >= 3;
+    final extras = e.stackTrace != null || e.error != null;
     return DevtoolsListRow(
-      onTap: hasMore ? () => setState(() => _expanded = !_expanded) : null,
+      onTap: () {
+        if (!_canExpand) return;
+        setState(() => _expanded = !_expanded);
+      },
       onLongPress: () => UiUtils.copy(context, e.toText(), s.copied),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      // The builder's width is exactly the message's, so the measurement below
+      // matches what is really painted.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Always measured collapsed, so the affordance does not vanish once
+          // the entry is open.
+          final hasMore = extras || _isClipped(context, e.message, t.code, constraints.maxWidth);
+          _canExpand = hasMore;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: t.sizes.badgeSize,
-                height: t.sizes.badgeSize,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(t.radius.sm),
-                ),
-                child: Text(
-                  e.level.short,
-                  style: t.label.copyWith(
-                    color: t.onSolid,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                  ),
-                ),
-              ),
-              SizedBox(width: t.spacing.sm),
-              Text(UiUtils.formatTime(e.time), style: t.label.copyWith(color: t.textMuted)),
-              if (e.tag != null) ...[
-                SizedBox(width: t.spacing.sm),
-                DevtoolsPill(text: e.tag!, color: color, fontSize: 11),
-              ],
-              const Spacer(),
-              if (hasMore)
-                Icon(
-                  _expanded ? Icons.expand_less : Icons.expand_more,
-                  size: t.sizes.iconMd,
-                  color: t.textMuted,
-                ),
-            ],
-          ),
-          SizedBox(height: t.spacing.xs),
-          Text(
-            e.message,
-            maxLines: _expanded ? null : 3,
-            overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: t.code,
-          ),
-          if (_expanded && e.error != null)
-            Padding(
-              padding: EdgeInsets.only(top: t.spacing.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
                 children: [
-                  Text(s.error, style: t.label.copyWith(color: t.textMuted)),
-                  DevtoolsValueView(value: _errorValue, color: color),
+                  Container(
+                    width: t.sizes.badgeSize,
+                    height: t.sizes.badgeSize,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(t.radius.sm),
+                    ),
+                    child: Text(
+                      e.level.short,
+                      style: t.label.copyWith(
+                        color: t.onSolid,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: t.spacing.sm),
+                  Text(UiUtils.formatTime(e.time), style: t.label.copyWith(color: t.textMuted)),
+                  if (e.tag != null) ...[
+                    SizedBox(width: t.spacing.sm),
+                    DevtoolsPill(text: e.tag!, color: color, fontSize: 11),
+                  ],
+                  const Spacer(),
+                  if (hasMore)
+                    Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      size: t.sizes.iconMd,
+                      color: t.textMuted,
+                    ),
                 ],
               ),
-            ),
-          if (_expanded && e.stackTrace != null) ...[
-            SizedBox(height: t.spacing.sm),
-            Text(s.stackTrace, style: t.label.copyWith(color: t.textMuted)),
-            SelectableText(
-              e.stackTrace.toString().trimRight(),
-              style: t.code.copyWith(fontSize: 11, color: t.textSecondary),
-            ),
-          ],
-        ],
+              SizedBox(height: t.spacing.xs),
+              Text(
+                e.message,
+                maxLines: _expanded ? null : _collapsedLines,
+                overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                style: t.code,
+              ),
+              if (_expanded && e.error != null)
+                Padding(
+                  padding: EdgeInsets.only(top: t.spacing.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.error, style: t.label.copyWith(color: t.textMuted)),
+                      DevtoolsValueView(value: _errorValue, color: color),
+                    ],
+                  ),
+                ),
+              if (_expanded && e.stackTrace != null) ...[
+                SizedBox(height: t.spacing.sm),
+                Text(s.stackTrace, style: t.label.copyWith(color: t.textMuted)),
+                SelectableText(
+                  e.stackTrace.toString().trimRight(),
+                  style: t.code.copyWith(fontSize: 11, color: t.textSecondary),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

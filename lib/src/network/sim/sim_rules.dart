@@ -150,6 +150,34 @@ class SimMockRule {
   int get hashCode => Object.hash(enabled, statusCode, body, Object.hashAll(headers.entries));
 }
 
+/// What a simulation does to a matching request. Exactly one applies.
+///
+/// [SimRules] keeps `offline`, `error` and `mock` as separate flags, and
+/// `NetworkSimStore.plan` resolves them in a fixed order, so two of them being
+/// on means one is silently dead. Worse, two of those flags do the same thing:
+/// a forced `SimErrorKind.status` and a mock both answer with a status, a body
+/// and headers without touching the network.
+///
+/// Only one distinction survives that: either the transport fails, or it
+/// answers. These are those two, plus doing nothing.
+enum SimEffect {
+  /// The request goes out for real (latency may still be added).
+  passThrough,
+
+  /// The transport fails; see [SimRules.failure] for how.
+  fail,
+
+  /// A response of the user's choosing comes back; nothing is sent.
+  respond,
+}
+
+/// How the transport fails under [SimEffect.fail].
+///
+/// Flattens the `offline` flag and the four transport kinds of [SimErrorKind]
+/// into the one list a user picks from. `SimErrorKind.status` is absent on
+/// purpose: it is a response, not a failure.
+enum SimFailure { offline, connectionTimeout, receiveTimeout, connectionRefused, noRoute }
+
 /// One set of rules. Today exactly one instance exists (global scope); a
 /// per-endpoint feature would hold several, each behind a matcher, and answer
 /// [SimRuleSource.rulesFor] with the first match.
@@ -170,6 +198,69 @@ class SimRules {
 
   /// Whether any rule would change a request.
   bool get anyActive => offline || delay.enabled || error.enabled || mock.enabled;
+
+  /// The one effect that will actually apply, following the order `plan` uses.
+  SimEffect get effect {
+    if (offline) return SimEffect.fail;
+    if (error.enabled) {
+      return error.kind == SimErrorKind.status ? SimEffect.respond : SimEffect.fail;
+    }
+    if (mock.enabled) return SimEffect.respond;
+    return SimEffect.passThrough;
+  }
+
+  /// Which failure [SimEffect.fail] would produce. Meaningful only for that
+  /// effect; elsewhere it reports the kind that would be used if chosen.
+  SimFailure get failure {
+    if (offline) return SimFailure.offline;
+    return switch (error.kind) {
+      SimErrorKind.connectionTimeout => SimFailure.connectionTimeout,
+      SimErrorKind.receiveTimeout => SimFailure.receiveTimeout,
+      SimErrorKind.connectionRefused => SimFailure.connectionRefused,
+      SimErrorKind.noRoute => SimFailure.noRoute,
+      // A forced status is a response; with no failure chosen yet, losing
+      // connectivity is the one a tester means most often.
+      SimErrorKind.status => SimFailure.offline,
+    };
+  }
+
+  /// Same rules with [choice] in force and nothing else armed, so no setting
+  /// can be on yet unreachable. What was typed into the effects not chosen
+  /// survives, so switching back and forth loses nothing, and [delay] is never
+  /// touched: it stacks on top of any effect.
+  SimRules withEffect(SimEffect choice) => switch (choice) {
+    SimEffect.passThrough => SimRules(
+      delay: delay,
+      error: error.copyWith(enabled: false),
+      mock: mock.copyWith(enabled: false),
+    ),
+    SimEffect.fail => withFailure(failure),
+    // `mock` is the canonical way to answer; a forced status reads back as
+    // this effect but is never written any more.
+    SimEffect.respond => SimRules(
+      delay: delay,
+      error: error.copyWith(enabled: false),
+      mock: mock.copyWith(enabled: true),
+    ),
+  };
+
+  /// Same rules failing with [choice]. Implies [SimEffect.fail].
+  SimRules withFailure(SimFailure choice) => SimRules(
+    offline: choice == SimFailure.offline,
+    delay: delay,
+    error: error.copyWith(
+      enabled: choice != SimFailure.offline,
+      kind: switch (choice) {
+        // Disabled anyway, so the kind is simply left as it was.
+        SimFailure.offline => error.kind,
+        SimFailure.connectionTimeout => SimErrorKind.connectionTimeout,
+        SimFailure.receiveTimeout => SimErrorKind.receiveTimeout,
+        SimFailure.connectionRefused => SimErrorKind.connectionRefused,
+        SimFailure.noRoute => SimErrorKind.noRoute,
+      },
+    ),
+    mock: mock.copyWith(enabled: false),
+  );
 
   SimRules copyWith({bool? offline, SimDelayRule? delay, SimErrorRule? error, SimMockRule? mock}) =>
       SimRules(

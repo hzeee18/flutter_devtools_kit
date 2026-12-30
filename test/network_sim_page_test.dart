@@ -74,7 +74,7 @@ void main() {
       expect(find.byKey(const ValueKey<String>('devtools_sim_banner')), findsNothing);
       expect(_summary(tester), 'Simulation is off. Requests are untouched.');
       await tester.tap(
-        find.byKey(const ValueKey<String>('devtools_sim_offline')),
+        find.byKey(const ValueKey<String>('devtools_sim_effect_fail')),
         warnIfMissed: false,
       );
       await tester.pump();
@@ -86,13 +86,15 @@ void main() {
       expect(s.active.value, isTrue);
       expect(find.byKey(const ValueKey<String>('devtools_sim_banner')), findsOneWidget);
       expect(_summary(tester), 'On, but no rule is enabled.');
-      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_offline')));
+      // "Fail the connection" defaults to no connectivity.
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_fail')));
       await tester.pump();
       expect(s.rules.offline, isTrue);
+      expect(s.rules.effect, SimEffect.fail);
       expect(_summary(tester), 'Offline');
     });
 
-    testWidgets('presets, error status chips and the summary line', (tester) async {
+    testWidgets('presets, status chips and the summary line', (tester) async {
       tall(tester);
       final s = NetworkSimStore()..setEnabled(true);
       await tester.pumpWidget(_host(NetworkSimTab(store: s)));
@@ -101,18 +103,27 @@ void main() {
       expect(s.rules.delay.enabled, isTrue);
       expect(s.rules.delay.delay, SimDelayRule.twoG.delay);
 
-      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_error_switch')));
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_respond')));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_error_status_429')));
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_status_429')));
       await tester.pump();
-      expect(s.rules.error.statusCode, 429);
-      expect(_summary(tester), 'Delay 3500 ms ± 1000  ·  Forced 429');
+      expect(s.rules.mock.statusCode, 429);
+      expect(_summary(tester), 'Delay 3500 ms ± 1000  ·  Mock 429');
 
-      // Mock cannot be on together with a forced error.
-      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_mock_switch')));
+      // One effect at a time: choosing a failure disarms the response.
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_fail')));
       await tester.pump();
-      expect(s.rules.mock.enabled, isTrue);
-      expect(s.rules.error.enabled, isFalse);
+      expect(s.rules.mock.enabled, isFalse);
+      expect(s.rules.effect, SimEffect.fail);
+
+      // A latency that would be thrown away says so.
+      expect(find.byKey(const ValueKey<String>('devtools_sim_delay_ignored')), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey<String>('devtools_sim_failure_connectionRefused')),
+      );
+      await tester.pump();
+      expect(s.rules.error.kind, SimErrorKind.connectionRefused);
+      expect(find.byKey(const ValueKey<String>('devtools_sim_delay_ignored')), findsNothing);
     });
 
     testWidgets('custom delay field updates the rule', (tester) async {
@@ -130,6 +141,9 @@ void main() {
       tall(tester);
       final s = NetworkSimStore()..setEnabled(true);
       await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      // The response editor only exists once that effect is chosen.
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_respond')));
+      await tester.pump();
       final body = find.byKey(const ValueKey<String>('devtools_sim_mock_body'));
       await tester.enterText(body, '{"a": 1}');
       await tester.pump();

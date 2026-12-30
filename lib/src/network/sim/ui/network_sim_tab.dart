@@ -126,12 +126,17 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
   String _summary(DevtoolsStrings s) {
     if (!_store.enabled) return s.simSummaryOff;
     final r = _rules;
+    // Latency is dropped for an offline request, which never leaves.
+    final delayCounts = r.delay.enabled && !(r.effect == SimEffect.fail && r.offline);
     final parts = <String>[
-      if (r.offline) s.simSummaryOffline,
-      if (!r.offline && r.delay.enabled)
+      if (delayCounts)
         s.simSummaryDelay(r.delay.delay.inMilliseconds, r.delay.jitter.inMilliseconds),
-      if (!r.offline && r.error.enabled) s.simSummaryError(r.error.kind, r.error.statusCode),
-      if (!r.offline && !r.error.enabled && r.mock.enabled) s.simSummaryMock(r.mock.statusCode),
+      if (r.effect == SimEffect.fail)
+        if (r.failure == SimFailure.offline)
+          s.simSummaryOffline
+        else
+          s.simSummaryError(r.error.kind, r.error.statusCode),
+      if (r.effect == SimEffect.respond) s.simSummaryMock(r.mock.statusCode),
     ];
     return parts.isEmpty ? s.simSummaryNone : parts.join('  ·  ');
   }
@@ -155,7 +160,13 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
               title: s.simMaster,
               subtitle: s.simMasterHint,
             ),
-            if (on) _ActiveBanner(text: s.simActiveBanner),
+            // Green only when something really applies: "on" alone changes
+            // nothing, and claiming otherwise is what made the page confusing.
+            if (on)
+              _ActiveBanner(
+                text: r.anyActive ? s.simActiveBanner : s.simIdleBanner,
+                live: r.anyActive,
+              ),
             _SummaryCard(title: s.simSummaryTitle, text: _summary(s), active: on),
             const DevtoolsDivider(),
             // Everything below is inert while the master switch is off.
@@ -166,19 +177,9 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DevtoolsSwitchRow(
-                      key: const ValueKey<String>('devtools_sim_offline'),
-                      value: r.offline,
-                      onChanged: (v) => _set(r.copyWith(offline: v)),
-                      title: s.simOffline,
-                      subtitle: s.simOfflineHint,
-                    ),
+                    _buildEffect(s, t, r),
                     const DevtoolsDivider(),
                     _buildDelay(s, t, r),
-                    const DevtoolsDivider(),
-                    _buildError(s, t, r),
-                    const DevtoolsDivider(),
-                    _buildMock(s, t, r),
                     Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: t.spacing.md,
@@ -227,6 +228,16 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
           subtitle: s.simDelayHint,
         ),
         _section(t, [
+          // Offline fails before any wait, so say so rather than let someone
+          // set a latency that is quietly thrown away.
+          if (r.delay.enabled && r.effect == SimEffect.fail && r.offline) ...[
+            Text(
+              s.simDelayIgnored,
+              key: const ValueKey<String>('devtools_sim_delay_ignored'),
+              style: t.label.copyWith(color: t.warning),
+            ),
+            SizedBox(height: t.spacing.xs),
+          ],
           Wrap(
             spacing: t.spacing.xs,
             runSpacing: t.spacing.xs,
@@ -270,158 +281,228 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
     );
   }
 
-  Widget _buildError(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+  /// The one thing that happens to a request. A single choice, because the
+  /// engine only ever applies one: offering four switches let a tester arm two
+  /// and watch the lower one be silently ignored.
+  Widget _buildEffect(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+    final effect = r.effect;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DevtoolsSwitchRow(
-          key: const ValueKey<String>('devtools_sim_error_switch'),
-          value: r.error.enabled,
-          onChanged: (v) => _set(r.copyWith(error: r.error.copyWith(enabled: v))),
-          title: s.simError,
-          subtitle: s.simErrorHint,
+        Padding(
+          padding: EdgeInsets.fromLTRB(t.spacing.md, t.spacing.sm, t.spacing.md, 0),
+          child: Text(s.simEffectTitle, style: t.label.copyWith(color: t.textMuted)),
         ),
-        _section(t, [
-          Wrap(
-            spacing: t.spacing.xs,
-            runSpacing: t.spacing.xs,
-            children: [
-              for (final k in SimErrorKind.values)
-                DevtoolsFilterChip(
-                  key: ValueKey<String>('devtools_sim_error_kind_${k.name}'),
-                  label: s.simErrorKindLabel(k),
-                  selected: r.error.kind == k,
-                  color: t.error,
-                  onSelected: (_) => _set(r.copyWith(error: r.error.copyWith(kind: k))),
-                ),
-            ],
+        for (final e in SimEffect.values)
+          _ChoiceRow(
+            key: ValueKey<String>('devtools_sim_effect_${e.name}'),
+            selected: effect == e,
+            title: switch (e) {
+              SimEffect.passThrough => s.simPassThrough,
+              SimEffect.fail => s.simFail,
+              SimEffect.respond => s.simRespond,
+            },
+            subtitle: switch (e) {
+              SimEffect.passThrough => s.simPassThroughHint,
+              SimEffect.fail => s.simFailHint,
+              SimEffect.respond => s.simRespondHint,
+            },
+            onTap: () => _set(r.withEffect(e)),
           ),
-          if (r.error.kind == SimErrorKind.status) ...[
-            SizedBox(height: t.spacing.sm),
-            Text(s.simErrorStatusCode, style: t.label.copyWith(color: t.textMuted)),
-            SizedBox(height: t.spacing.xs),
-            Wrap(
-              spacing: t.spacing.xs,
-              runSpacing: t.spacing.xs,
-              children: [
-                for (final code in SimErrorRule.commonStatusCodes)
-                  DevtoolsFilterChip(
-                    key: ValueKey<String>('devtools_sim_error_status_$code'),
-                    label: '$code',
-                    selected: r.error.statusCode == code,
-                    color: t.statusColor(code),
-                    onSelected: (_) => _set(r.copyWith(error: r.error.copyWith(statusCode: code))),
-                  ),
-              ],
-            ),
-            SizedBox(height: t.spacing.sm),
-            _TextArea(
-              key: const ValueKey<String>('devtools_sim_error_body'),
-              controller: _errBodyCtrl,
-              label: s.simErrorBody,
-              mono: true,
-              minLines: 2,
-              onChanged: (v) => _set(r.copyWith(error: r.error.copyWith(body: v))),
-            ),
-          ],
-        ]),
+        // Only the chosen effect shows its settings, so nothing on screen is
+        // configurable yet inert.
+        if (effect == SimEffect.fail) _buildFailure(s, t, r),
+        if (effect == SimEffect.respond) _buildResponse(s, t, r),
       ],
     );
   }
 
-  Widget _buildMock(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        DevtoolsSwitchRow(
-          key: const ValueKey<String>('devtools_sim_mock_switch'),
-          value: r.mock.enabled,
-          onChanged: (v) => _set(r.copyWith(mock: r.mock.copyWith(enabled: v))),
-          title: s.simMock,
-          subtitle: s.simMockHint,
+  Widget _buildFailure(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+    final current = r.failure;
+    return _section(t, [
+      SizedBox(height: t.spacing.xs),
+      Wrap(
+        spacing: t.spacing.xs,
+        runSpacing: t.spacing.xs,
+        children: [
+          for (final f in SimFailure.values)
+            DevtoolsFilterChip(
+              key: ValueKey<String>('devtools_sim_failure_${f.name}'),
+              label: _failureLabel(s, f),
+              selected: current == f,
+              color: t.error,
+              onSelected: (_) => _set(r.withFailure(f)),
+            ),
+        ],
+      ),
+    ]);
+  }
+
+  String _failureLabel(DevtoolsStrings s, SimFailure f) => switch (f) {
+    SimFailure.offline => s.simOffline,
+    SimFailure.connectionTimeout => s.simErrorKindLabel(SimErrorKind.connectionTimeout),
+    SimFailure.receiveTimeout => s.simErrorKindLabel(SimErrorKind.receiveTimeout),
+    SimFailure.connectionRefused => s.simErrorKindLabel(SimErrorKind.connectionRefused),
+    SimFailure.noRoute => s.simErrorKindLabel(SimErrorKind.noRoute),
+  };
+
+  /// Status, headers and body of the answer. One editor for every status: a
+  /// forced 500 and a mocked 200 were always the same thing.
+  Widget _buildResponse(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+    return _section(t, [
+      SizedBox(height: t.spacing.xs),
+      Wrap(
+        spacing: t.spacing.xs,
+        runSpacing: t.spacing.xs,
+        children: [
+          for (final code in _statusPresets)
+            DevtoolsFilterChip(
+              key: ValueKey<String>('devtools_sim_status_$code'),
+              label: '$code',
+              selected: r.mock.statusCode == code,
+              color: t.statusColor(code),
+              onSelected: (_) {
+                _mockStatusCtrl.text = '$code';
+                setState(() => _mockStatusError = null);
+                _set(r.copyWith(mock: r.mock.copyWith(statusCode: code)));
+              },
+            ),
+        ],
+      ),
+      SizedBox(height: t.spacing.sm),
+      SizedBox(
+        width: 140,
+        child: _NumberField(
+          key: const ValueKey<String>('devtools_sim_mock_status'),
+          controller: _mockStatusCtrl,
+          label: s.simMockStatus,
+          errorText: _mockStatusError == null ? null : s.simStatusInvalid,
+          onChanged: _onMockStatusText,
         ),
-        _section(t, [
-          if (r.error.enabled && r.mock.enabled)
-            Text(s.simExclusiveNote, style: t.label.copyWith(color: t.warning)),
-          SizedBox(
-            width: 140,
-            child: _NumberField(
-              key: const ValueKey<String>('devtools_sim_mock_status'),
-              controller: _mockStatusCtrl,
-              label: s.simMockStatus,
-              errorText: _mockStatusError == null ? null : s.simStatusInvalid,
-              onChanged: _onMockStatusText,
+      ),
+      SizedBox(height: t.spacing.sm),
+      _TextArea(
+        key: const ValueKey<String>('devtools_sim_mock_headers'),
+        controller: _mockHeadersCtrl,
+        label: '${s.simMockHeaders} - ${s.simMockHeadersHint}',
+        mono: true,
+        minLines: 2,
+        errorText: _headersBadLine == null
+            ? null
+            : '${s.simHeaderInvalid(_headersBadLine!)} ${s.simNotApplied}',
+        onChanged: _onMockHeadersText,
+      ),
+      SizedBox(height: t.spacing.sm),
+      _TextArea(
+        key: const ValueKey<String>('devtools_sim_mock_body'),
+        controller: _mockBodyCtrl,
+        label: s.simMockBody,
+        mono: true,
+        minLines: 5,
+        errorText: _jsonError == null
+            ? null
+            : '${s.simJsonInvalid(_jsonError!)} ${s.simNotApplied}',
+        onChanged: _onMockBodyText,
+      ),
+      if (_jsonError == null)
+        Padding(
+          padding: EdgeInsets.only(top: t.spacing.xs),
+          child: Text(
+            s.simJsonValid,
+            key: const ValueKey<String>('devtools_sim_json_ok'),
+            style: t.label.copyWith(color: t.success),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Statuses offered as chips. Unlike the old "force error" list this includes
+/// the successful ones, because answering with a 200 is the same feature.
+const List<int> _statusPresets = <int>[200, 201, 204, 400, 401, 403, 404, 429, 500, 502, 503];
+
+/// One line of a single-choice list.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    super.key,
+    required this.selected,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DevtoolsTheme.of(context);
+    return DevtoolsListRow(
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+            size: t.sizes.iconMd,
+            color: selected ? t.accent : t.textMuted,
+          ),
+          SizedBox(width: t.spacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: t.body.copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w400),
+                ),
+                Text(subtitle, style: t.label.copyWith(color: t.textMuted)),
+              ],
             ),
           ),
-          SizedBox(height: t.spacing.sm),
-          _TextArea(
-            key: const ValueKey<String>('devtools_sim_mock_headers'),
-            controller: _mockHeadersCtrl,
-            label: '${s.simMockHeaders} - ${s.simMockHeadersHint}',
-            mono: true,
-            minLines: 2,
-            errorText: _headersBadLine == null
-                ? null
-                : '${s.simHeaderInvalid(_headersBadLine!)} ${s.simNotApplied}',
-            onChanged: _onMockHeadersText,
-          ),
-          SizedBox(height: t.spacing.sm),
-          _TextArea(
-            key: const ValueKey<String>('devtools_sim_mock_body'),
-            controller: _mockBodyCtrl,
-            label: s.simMockBody,
-            mono: true,
-            minLines: 5,
-            errorText: _jsonError == null
-                ? null
-                : '${s.simJsonInvalid(_jsonError!)} ${s.simNotApplied}',
-            onChanged: _onMockBodyText,
-          ),
-          if (_jsonError == null)
-            Padding(
-              padding: EdgeInsets.only(top: t.spacing.xs),
-              child: Text(
-                s.simJsonValid,
-                key: const ValueKey<String>('devtools_sim_json_ok'),
-                style: t.label.copyWith(color: t.success),
-              ),
-            ),
-        ]),
-      ],
+        ],
+      ),
     );
   }
 }
 
 /// Prominent "simulation is on" strip: same green as the Xray active dot.
 class _ActiveBanner extends StatelessWidget {
-  const _ActiveBanner({required this.text});
+  const _ActiveBanner({required this.text, required this.live});
 
   final String text;
+
+  /// Whether anything is really being changed. Green says yes; the master
+  /// switch alone does not, so it reads muted until a rule applies.
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
     final t = DevtoolsTheme.of(context);
+    final tone = live ? t.success : t.textMuted;
     return Container(
       key: const ValueKey<String>('devtools_sim_banner'),
       margin: EdgeInsets.symmetric(horizontal: t.spacing.md, vertical: t.spacing.xs),
       padding: EdgeInsets.symmetric(horizontal: t.spacing.md, vertical: t.spacing.sm),
       decoration: BoxDecoration(
-        color: t.success.withValues(alpha: 0.14),
+        color: tone.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(t.radius.md),
-        border: Border.all(color: t.success),
+        border: Border.all(color: tone),
       ),
       child: Row(
         children: [
           Container(
             width: 8,
             height: 8,
-            decoration: BoxDecoration(color: t.success, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
           ),
           SizedBox(width: t.spacing.sm),
           Expanded(
             child: Text(
               text,
-              style: t.label.copyWith(color: t.success, fontWeight: FontWeight.w700),
+              style: t.label.copyWith(color: tone, fontWeight: FontWeight.w700),
             ),
           ),
         ],

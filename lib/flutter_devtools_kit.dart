@@ -34,7 +34,15 @@ export 'src/network/network_store.dart' show NetworkStore;
 export 'src/network/sim/network_sim_store.dart' show NetworkSimStore;
 export 'src/network/sim/sim_plan.dart' show NetworkSimulation, SimErrors, SimOutcome, SimPlan;
 export 'src/network/sim/sim_rules.dart'
-    show SimDelayRule, SimErrorKind, SimErrorRule, SimMockRule, SimRuleSource, SimRules;
+    show
+        SimDelayRule,
+        SimEffect,
+        SimErrorKind,
+        SimFailure,
+        SimErrorRule,
+        SimMockRule,
+        SimRuleSource,
+        SimRules;
 
 // Values (shared by Router, Network and Logs)
 export 'src/core/ui/devtools_value_view.dart'

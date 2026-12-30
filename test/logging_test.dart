@@ -521,6 +521,39 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('a message clipped by wrapping can still be opened', (tester) async {
+      // 123 characters, no newlines: under every threshold the old heuristic
+      // guessed with, yet it wraps past three lines on a phone and gets cut.
+      const msg =
+          'AsyncNotifierProvider<AppSession, AppSessionState>#83d29 -> '
+          "AsyncData<AppSessionState>(value: Instance of 'AppSessionState')";
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      final logger = DevtoolsLogger()..debug(msg);
+      await tester.pumpWidget(host(logger));
+      await tester.pump();
+
+      final line = find.text(msg);
+      final box = tester.renderObject<RenderBox>(line);
+      final painter = TextPainter(
+        text: TextSpan(text: msg, style: tester.widget<Text>(line).style),
+        maxLines: 3,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: box.size.width);
+      expect(painter.didExceedMaxLines, isTrue, reason: 'the fixture must actually be clipped');
+
+      expect(
+        find.byIcon(Icons.expand_more),
+        findsOneWidget,
+        reason: 'clipped text needs a visible way to open it',
+      );
+      await tester.tap(line);
+      await tester.pump();
+      expect(tester.widget<Text>(line).maxLines, isNull, reason: 'it should now show in full');
+    });
+
     testWidgets('Share report uses onShare; without it, the report is copied', (tester) async {
       final logger = DevtoolsLogger()..add('visible in report', tag: 'x');
       final shared = <String>[];

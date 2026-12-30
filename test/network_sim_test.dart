@@ -518,4 +518,100 @@ void main() {
       expect(sim().rules.anyActive, isFalse);
     });
   });
+
+  group('effect: the page offers what actually differs', () {
+    test('a forced status is a response, not a transport failure', () {
+      // The point the four switches hid: "force error 500" and "mock 500"
+      // produce the same SimPlan. Only failing-vs-answering really differs.
+      const forced = SimRules(
+        error: SimErrorRule(enabled: true, kind: SimErrorKind.status, statusCode: 500),
+      );
+      expect(forced.effect, SimEffect.respond);
+      expect(const SimRules(mock: SimMockRule(enabled: true)).effect, SimEffect.respond);
+    });
+
+    test('transport failures, offline included, are one effect', () {
+      expect(const SimRules(offline: true).effect, SimEffect.fail);
+      expect(const SimRules(offline: true).failure, SimFailure.offline);
+      for (final (kind, failure) in <(SimErrorKind, SimFailure)>[
+        (SimErrorKind.connectionTimeout, SimFailure.connectionTimeout),
+        (SimErrorKind.receiveTimeout, SimFailure.receiveTimeout),
+        (SimErrorKind.connectionRefused, SimFailure.connectionRefused),
+        (SimErrorKind.noRoute, SimFailure.noRoute),
+      ]) {
+        final r = SimRules(error: SimErrorRule(enabled: true, kind: kind));
+        expect(r.effect, SimEffect.fail, reason: '$kind should fail the connection');
+        expect(r.failure, failure);
+      }
+    });
+
+    test('nothing chosen means the request goes out untouched', () {
+      expect(const SimRules().effect, SimEffect.passThrough);
+      expect(const SimRules(delay: SimDelayRule(enabled: true)).effect, SimEffect.passThrough);
+    });
+
+    test('the reported effect matches what plan() would really do', () {
+      // plan() resolves offline > error > mock. With all three set, offline is
+      // what happens, so that is what the page must show.
+      const all = SimRules(
+        offline: true,
+        error: SimErrorRule(enabled: true),
+        mock: SimMockRule(enabled: true),
+      );
+      expect(all.effect, SimEffect.fail);
+      expect(all.failure, SimFailure.offline);
+    });
+
+    test('choosing an effect leaves no other one armed', () {
+      const start = SimRules(
+        offline: true,
+        error: SimErrorRule(enabled: true),
+        mock: SimMockRule(enabled: true),
+      );
+      final responding = start.withEffect(SimEffect.respond);
+      expect(responding.offline, isFalse);
+      expect(responding.error.enabled, isFalse);
+      expect(responding.mock.enabled, isTrue);
+      expect(responding.effect, SimEffect.respond);
+
+      final through = start.withEffect(SimEffect.passThrough);
+      expect(through.offline, isFalse);
+      expect(through.error.enabled, isFalse);
+      expect(through.mock.enabled, isFalse);
+    });
+
+    test('picking a failure kind switches the response off, and back', () {
+      const start = SimRules(mock: SimMockRule(enabled: true));
+      final refused = start.withFailure(SimFailure.connectionRefused);
+      expect(refused.mock.enabled, isFalse);
+      expect(refused.offline, isFalse);
+      expect(refused.error.enabled, isTrue);
+      expect(refused.error.kind, SimErrorKind.connectionRefused);
+      expect(refused.effect, SimEffect.fail);
+
+      final gone = refused.withFailure(SimFailure.offline);
+      expect(gone.offline, isTrue);
+      expect(gone.error.enabled, isFalse);
+      expect(gone.effect, SimEffect.fail);
+    });
+
+    test('what was typed into the effect not chosen is kept', () {
+      const start = SimRules(
+        error: SimErrorRule(enabled: true, kind: SimErrorKind.noRoute),
+        mock: SimMockRule(statusCode: 201, body: '{"a":1}'),
+      );
+      final responding = start.withEffect(SimEffect.respond);
+      expect(responding.mock.statusCode, 201);
+      expect(responding.mock.body, '{"a":1}');
+      expect(responding.error.kind, SimErrorKind.noRoute, reason: 'the kind survives a round trip');
+      expect(responding.withEffect(SimEffect.fail).failure, SimFailure.noRoute);
+    });
+
+    test('delay stacks on every effect', () {
+      const start = SimRules(delay: SimDelayRule(enabled: true));
+      for (final e in SimEffect.values) {
+        expect(start.withEffect(e).delay.enabled, isTrue, reason: 'delay survives $e');
+      }
+    });
+  });
 }
