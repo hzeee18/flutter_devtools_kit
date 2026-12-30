@@ -6,9 +6,11 @@ import '../../core/devtools_strings.dart';
 import '../../core/devtools_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../core/ui_utils.dart';
+import '../../core/value_formatter.dart';
 import '../devtools_logger.dart';
 import '../log_entry.dart';
 import '../log_filter.dart';
+import 'log_files_page.dart';
 
 /// Console UI: source / level / tag filters, search, mute patterns,
 /// expandable entries, export and a runtime console-capture switch.
@@ -60,7 +62,8 @@ class _LogsTabState extends State<LogsTab> {
         if (_filter.tag != null && !tags.contains(_filter.tag)) {
           _filter = _filter.copyWith(tag: null);
         }
-        final items = widget.logger.filter(_filter).reversed.toList();
+        // Oldest first; rows are read newest first by index (no reversed copy).
+        final items = widget.logger.filter(_filter);
         final captureOn = widget.consoleCapture.value;
         return Column(
           children: [
@@ -93,26 +96,23 @@ class _LogsTabState extends State<LogsTab> {
                     DevtoolsIconButton(
                       tooltip: s.copyAll,
                       icon: Icons.copy_all,
-                      onPressed: () => UiUtils.copy(
-                        context,
-                        widget.logger.exportText(items.reversed),
-                        s.logsCopied,
-                      ),
+                      onPressed: () =>
+                          UiUtils.copy(context, widget.logger.exportText(items), s.logsCopied),
                     ),
                     if (widget.onShare != null)
                       DevtoolsIconButton(
                         tooltip: s.shareAll,
                         icon: Icons.ios_share,
-                        onPressed: () => widget.onShare!(
-                          widget.logger.exportText(items.reversed),
-                          subject: 'Logs',
-                        ),
+                        onPressed: () =>
+                            widget.onShare!(widget.logger.exportText(items), subject: 'Logs'),
                       ),
                     DevtoolsIconButton(
                       tooltip: s.clear,
                       icon: Icons.delete_sweep_outlined,
                       onPressed: widget.logger.clear,
                     ),
+                    const DevtoolsTypesToggle(),
+                    _MoreMenu(logger: widget.logger, onShare: widget.onShare),
                   ],
                 ),
                 if (_showFilters) _buildFilters(context, s, tags),
@@ -131,7 +131,10 @@ class _LogsTabState extends State<LogsTab> {
                   : ListView.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, _) => const DevtoolsDivider(),
-                      itemBuilder: (context, i) => _LogTile(entry: items[i]),
+                      itemBuilder: (context, i) => _LogTile(
+                        key: ValueKey<int>(items[items.length - 1 - i].id),
+                        entry: items[items.length - 1 - i],
+                      ),
                     ),
             ),
           ],
@@ -231,7 +234,7 @@ class _LogsTabState extends State<LogsTab> {
 }
 
 class _LogTile extends StatefulWidget {
-  const _LogTile({required this.entry});
+  const _LogTile({super.key, required this.entry});
   final LogEntry entry;
 
   @override
@@ -241,13 +244,22 @@ class _LogTile extends StatefulWidget {
 class _LogTileState extends State<_LogTile> {
   bool _expanded = false;
 
+  /// Built the first time the tile is expanded, then reused.
+  late final FormattedValue _errorValue = DevtoolsValueFormatter.format(widget.entry.error);
+
   @override
   Widget build(BuildContext context) {
     final s = DevtoolsStrings.of(context);
     final t = DevtoolsTheme.of(context);
     final e = widget.entry;
     final color = t.levelColor(e.level);
-    final hasMore = e.stackTrace != null || e.error != null || e.message.length > 160;
+    // A short but multi-line message (bloc/riverpod blocks) is clipped at
+    // `maxLines: 3` too, so it has to be expandable as well.
+    final hasMore =
+        e.stackTrace != null ||
+        e.error != null ||
+        e.message.length > 160 ||
+        '\n'.allMatches(e.message).length >= 3;
     return DevtoolsListRow(
       onTap: hasMore ? () => setState(() => _expanded = !_expanded) : null,
       onLongPress: () => UiUtils.copy(context, e.toText(), s.copied),
@@ -299,7 +311,13 @@ class _LogTileState extends State<_LogTile> {
           if (_expanded && e.error != null)
             Padding(
               padding: EdgeInsets.only(top: t.spacing.xs),
-              child: SelectableText('${s.error}: ${e.error}', style: t.code.copyWith(color: color)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s.error, style: t.label.copyWith(color: t.textMuted)),
+                  DevtoolsValueView(value: _errorValue, color: color),
+                ],
+              ),
             ),
           if (_expanded && e.stackTrace != null) ...[
             SizedBox(height: t.spacing.sm),
@@ -311,6 +329,80 @@ class _LogTileState extends State<_LogTile> {
           ],
         ],
       ),
+    );
+  }
+}
+
+enum _MoreAction { shareReport, copyReport, saveReport, files }
+
+/// Crash report actions and the log files page.
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu({required this.logger, required this.onShare});
+
+  final DevtoolsLogger logger;
+  final DevtoolsShareHandler? onShare;
+
+  Future<void> _run(BuildContext context, _MoreAction action) async {
+    final s = DevtoolsStrings.of(context);
+    switch (action) {
+      case _MoreAction.shareReport:
+        final report = logger.buildReport();
+        if (onShare != null) {
+          await onShare!(report, subject: 'Devtools report');
+        } else {
+          await UiUtils.copy(context, report, s.reportCopied); // fallback
+        }
+      case _MoreAction.copyReport:
+        await UiUtils.copy(context, logger.buildReport(), s.reportCopied);
+      case _MoreAction.saveReport:
+        final file = await logger.saveReport();
+        if (!context.mounted) return;
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(file == null ? s.reportSaveFailed : s.reportSaved(file.path)),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      case _MoreAction.files:
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => LogFilesPage(logger: logger, onShare: onShare),
+          ),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = DevtoolsStrings.of(context);
+    final t = DevtoolsTheme.of(context);
+    PopupMenuItem<_MoreAction> item(_MoreAction a, IconData icon, String label) =>
+        PopupMenuItem<_MoreAction>(
+          value: a,
+          child: Row(
+            children: [
+              Icon(icon, size: t.sizes.iconMd, color: t.textSecondary),
+              SizedBox(width: t.spacing.md),
+              Text(label, style: t.body),
+            ],
+          ),
+        );
+    return PopupMenuButton<_MoreAction>(
+      key: const ValueKey<String>('devtools_logs_more'),
+      tooltip: s.logsMore,
+      color: t.surfaceVariant,
+      iconSize: t.sizes.iconMd,
+      iconColor: t.textSecondary,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (a) => _run(context, a),
+      itemBuilder: (_) => [
+        item(_MoreAction.shareReport, Icons.ios_share, s.reportShare),
+        item(_MoreAction.copyReport, Icons.copy_all, s.reportCopy),
+        item(_MoreAction.saveReport, Icons.save_alt, s.reportSave),
+        item(_MoreAction.files, Icons.folder_open_outlined, s.logFiles),
+      ],
     );
   }
 }
