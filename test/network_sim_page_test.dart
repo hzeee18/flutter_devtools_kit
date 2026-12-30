@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
@@ -654,6 +655,60 @@ void main() {
       s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
       await pumpWith(tester, s);
       expect(find.text(const DevtoolsStringsEn().simIdleBanner), findsOneWidget);
+    });
+  });
+
+  group('packet loss on the page', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('switching loss on and setting a share reaches the rules', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_loss_switch')));
+      await tester.pump();
+      expect(s.rules.loss.enabled, isTrue);
+
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('devtools_sim_loss_percent')),
+          matching: find.byType(TextField),
+        ),
+        '35',
+      );
+      await tester.pump();
+      expect(s.rules.loss.percent, 35);
+    });
+
+    testWidgets('the page reports what was actually dropped', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore(random: Random(1))..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 100)));
+      for (var i = 0; i < 4; i++) {
+        s.plan(Uri.parse('https://a.co/$i'), 'GET');
+      }
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.pump();
+      expect(
+        find.text(const DevtoolsStringsEn().simLossTally(4, 4)),
+        findsOneWidget,
+        reason: 'a random effect has to say what it really did',
+      );
+    });
+
+    testWidgets('no tally before anything has been drawn', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.update(const SimRules(loss: SimLossRule(enabled: true, percent: 50)));
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.pump();
+      expect(find.byKey(const ValueKey<String>('devtools_sim_loss_tally')), findsNothing);
     });
   });
 }

@@ -202,6 +202,11 @@ A request gets exactly one effect: **let it through**, **fail the connection**
 with a response** (any status, your own headers and body). A **delay** can be
 added on top of any of them — except an offline request, which never leaves.
 
+**Packet loss** drops a share of requests at random and lets the rest go on as
+chosen, which is what a weak signal really does — it finds double-taps, missing
+retries and spinners that never end. The page reports what it actually dropped,
+since the share asked for and the share that happened are not the same thing.
+
 Delay presets, slowest first: **2G**, **Edge**, **Slow 3G**, **3G**, **4G**,
 **Wi-Fi**. Each adds jitter so the latency is not suspiciously uniform; the
 Delay and Jitter fields set any other value.

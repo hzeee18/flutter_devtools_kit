@@ -321,6 +321,10 @@ abstract class DevtoolsStrings {
   String get simRuleCancel;
   String get simOffline;
   String get simOfflineHint;
+  String get simLoss;
+  String get simLossHint;
+  String get simLossPercent;
+  String simLossTally(int dropped, int considered);
   String get simDelay;
   String get simDelayHint;
   String get simPresetSlow3g;
@@ -893,6 +897,14 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simOffline => 'Offline';
   @override
   String get simOfflineHint => 'Every request fails at once, as with no connectivity.';
+  @override
+  String get simLoss => 'Packet loss';
+  @override
+  String get simLossHint => 'Drop a share of requests at random; the rest go on as chosen.';
+  @override
+  String get simLossPercent => 'Drop (%)';
+  @override
+  String simLossTally(int dropped, int considered) => 'Dropped $dropped of $considered so far';
   @override
   String get simDelay => 'Delay';
   @override
@@ -1508,6 +1520,16 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simOffline => 'Offline';
   @override
   String get simOfflineHint => 'Semua request langsung gagal, seperti tanpa koneksi.';
+  @override
+  String get simLoss => 'Packet loss';
+  @override
+  String get simLossHint =>
+      'Jatuhkan sebagian request secara acak; sisanya lanjut seperti dipilih.';
+  @override
+  String get simLossPercent => 'Jatuhkan (%)';
+  @override
+  String simLossTally(int dropped, int considered) =>
+      'Dijatuhkan $dropped dari $considered sejauh ini';
   @override
   String get simDelay => 'Tunda';
   @override

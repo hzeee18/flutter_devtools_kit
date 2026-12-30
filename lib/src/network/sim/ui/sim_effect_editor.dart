@@ -13,16 +13,22 @@ import '../sim_rules.dart';
 /// rule editor (editing one rule's own), so both offer the same thing and the
 /// precedence cannot be expressed in two different ways.
 class SimEffectEditor extends StatefulWidget {
-  const SimEffectEditor({super.key, required this.rules, required this.onChanged});
+  const SimEffectEditor({super.key, required this.rules, required this.onChanged, this.tally});
 
   final SimRules rules;
   final ValueChanged<SimRules> onChanged;
+
+  /// What the loss draw really did so far, when there is anything to report:
+  /// a random effect has to say what happened, not only what was asked for.
+  /// Null in the rule editor, where no draw has run yet.
+  final String? tally;
 
   @override
   State<SimEffectEditor> createState() => _SimEffectEditorState();
 }
 
 class _SimEffectEditorState extends State<SimEffectEditor> {
+  late final TextEditingController _lossCtrl;
   late final TextEditingController _delayCtrl;
   late final TextEditingController _jitterCtrl;
   late final TextEditingController _mockStatusCtrl;
@@ -39,6 +45,7 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
   void initState() {
     super.initState();
     final r = widget.rules;
+    _lossCtrl = TextEditingController(text: '${r.loss.percent}');
     _delayCtrl = TextEditingController(text: '${r.delay.delay.inMilliseconds}');
     _jitterCtrl = TextEditingController(text: '${r.delay.jitter.inMilliseconds}');
     _mockStatusCtrl = TextEditingController(text: '${r.mock.statusCode}');
@@ -61,6 +68,7 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
     super.didUpdateWidget(old);
     if (old.rules == widget.rules) return;
     final r = widget.rules;
+    _sync(_lossCtrl, '${r.loss.percent}');
     _sync(_delayCtrl, '${r.delay.delay.inMilliseconds}');
     _sync(_jitterCtrl, '${r.delay.jitter.inMilliseconds}');
     _sync(_mockStatusCtrl, '${r.mock.statusCode}');
@@ -70,6 +78,7 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
 
   @override
   void dispose() {
+    _lossCtrl.dispose();
     _delayCtrl.dispose();
     _jitterCtrl.dispose();
     _mockStatusCtrl.dispose();
@@ -84,6 +93,12 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
     _delayCtrl.text = '${p.delay.inMilliseconds}';
     _jitterCtrl.text = '${p.jitter.inMilliseconds}';
     _set(widget.rules.copyWith(delay: p.copyWith(enabled: true)));
+  }
+
+  void _onLossText(String v) {
+    final n = int.tryParse(v.trim());
+    if (n == null || n < 0 || n > 100) return;
+    _set(widget.rules.copyWith(loss: widget.rules.loss.copyWith(percent: n)));
   }
 
   void _onDelayText(String v) {
@@ -135,7 +150,13 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
     final r = widget.rules;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [_buildEffect(s, t, r), const DevtoolsDivider(), _buildDelay(s, t, r)],
+      children: [
+        _buildEffect(s, t, r),
+        const DevtoolsDivider(),
+        _buildLoss(s, t, r),
+        const DevtoolsDivider(),
+        _buildDelay(s, t, r),
+      ],
     );
   }
 
@@ -143,6 +164,42 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
     padding: EdgeInsets.fromLTRB(t.spacing.md, 0, t.spacing.md, t.spacing.md),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
   );
+
+  /// Loss stacks on the chosen effect rather than replacing it: every other
+  /// effect is all-or-nothing, and a flaky network is not.
+  Widget _buildLoss(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DevtoolsSwitchRow(
+          key: const ValueKey<String>('devtools_sim_loss_switch'),
+          value: r.loss.enabled,
+          onChanged: (v) => _set(r.copyWith(loss: r.loss.copyWith(enabled: v))),
+          title: s.simLoss,
+          subtitle: s.simLossHint,
+        ),
+        _section(t, [
+          SizedBox(
+            width: 140,
+            child: _NumberField(
+              key: const ValueKey<String>('devtools_sim_loss_percent'),
+              controller: _lossCtrl,
+              label: s.simLossPercent,
+              onChanged: _onLossText,
+            ),
+          ),
+          if (widget.tally != null) ...[
+            SizedBox(height: t.spacing.xs),
+            Text(
+              widget.tally!,
+              key: const ValueKey<String>('devtools_sim_loss_tally'),
+              style: t.label.copyWith(color: t.textMuted),
+            ),
+          ],
+        ]),
+      ],
+    );
+  }
 
   Widget _buildDelay(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
     // Named network types, slowest first. Raw millisecond chips are gone: the
