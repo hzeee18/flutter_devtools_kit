@@ -19,6 +19,17 @@ class DevtoolsTextSpec {
   /// Line height as a multiple of [size].
   final double height;
   final double letterSpacing;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DevtoolsTextSpec &&
+      other.size == size &&
+      other.weight == weight &&
+      other.height == height &&
+      other.letterSpacing == letterSpacing;
+
+  @override
+  int get hashCode => Object.hash(size, weight, height, letterSpacing);
 }
 
 /// Small type scale: title / body / label / code.
@@ -35,6 +46,17 @@ class DevtoolsTypeScale {
   final DevtoolsTextSpec body;
   final DevtoolsTextSpec label;
   final DevtoolsTextSpec code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DevtoolsTypeScale &&
+      other.title == title &&
+      other.body == body &&
+      other.label == label &&
+      other.code == code;
+
+  @override
+  int get hashCode => Object.hash(title, body, label, code);
 }
 
 /// Spacing scale (logical pixels).
@@ -47,6 +69,18 @@ class DevtoolsSpacing {
   final double md;
   final double lg;
   final double xl;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DevtoolsSpacing &&
+      other.xs == xs &&
+      other.sm == sm &&
+      other.md == md &&
+      other.lg == lg &&
+      other.xl == xl;
+
+  @override
+  int get hashCode => Object.hash(xs, sm, md, lg, xl);
 }
 
 /// Corner radii and icon / row sizes.
@@ -58,6 +92,17 @@ class DevtoolsRadius {
   final double md;
   final double lg;
   final double pill;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DevtoolsRadius &&
+      other.sm == sm &&
+      other.md == md &&
+      other.lg == lg &&
+      other.pill == pill;
+
+  @override
+  int get hashCode => Object.hash(sm, md, lg, pill);
 }
 
 /// Fixed component sizes.
@@ -78,6 +123,19 @@ class DevtoolsSizes {
   final double rowMinHeight;
   final double fieldHeight;
   final double badgeSize;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DevtoolsSizes &&
+      other.iconSm == iconSm &&
+      other.iconMd == iconMd &&
+      other.iconLg == iconLg &&
+      other.rowMinHeight == rowMinHeight &&
+      other.fieldHeight == fieldHeight &&
+      other.badgeSize == badgeSize;
+
+  @override
+  int get hashCode => Object.hash(iconSm, iconMd, iconLg, rowMinHeight, fieldHeight, badgeSize);
 }
 
 /// Design tokens of every devtools screen.
@@ -306,6 +364,59 @@ class DevtoolsTheme {
     );
   }
 
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DevtoolsTheme &&
+          other.background == background &&
+          other.surface == surface &&
+          other.surfaceVariant == surfaceVariant &&
+          other.border == border &&
+          other.textPrimary == textPrimary &&
+          other.textSecondary == textSecondary &&
+          other.textMuted == textMuted &&
+          other.accent == accent &&
+          other.onAccent == onAccent &&
+          other.onSolid == onSolid &&
+          other.success == success &&
+          other.warning == warning &&
+          other.error == error &&
+          other.info == info &&
+          other.special == special &&
+          other.scrim == scrim &&
+          other.fontFamily == fontFamily &&
+          other.uiFontFamily == uiFontFamily &&
+          other.typeScale == typeScale &&
+          other.spacing == spacing &&
+          other.radius == radius &&
+          other.sizes == sizes;
+
+  @override
+  int get hashCode => Object.hashAll(<Object?>[
+    background,
+    surface,
+    surfaceVariant,
+    border,
+    textPrimary,
+    textSecondary,
+    textMuted,
+    accent,
+    onAccent,
+    onSolid,
+    success,
+    warning,
+    error,
+    info,
+    special,
+    scrim,
+    fontFamily,
+    uiFontFamily,
+    typeScale,
+    spacing,
+    radius,
+    sizes,
+  ]);
+
   /// Resolution order: nearest [DevtoolsThemeScope], then
   /// `Devtools.config.theme`, then the default dark theme.
   static DevtoolsTheme of(BuildContext context) => maybeOf(context) ?? resolveDefault();
@@ -348,7 +459,12 @@ class DevtoolsTheme {
       fontFamily: uiFontFamily,
       scaffoldBackgroundColor: background,
       canvasColor: surfaceVariant,
-      splashFactory: InkRipple.splashFactory,
+      // Flat press feedback (a brief tint), never an expanding ripple: on tall rows
+      // a ripple reads as a giant circle.
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: textPrimary.withValues(alpha: 0.08),
+      hoverColor: textPrimary.withValues(alpha: 0.05),
       dividerColor: border,
     );
     return base.copyWith(
@@ -462,5 +578,5 @@ class DevtoolsThemeScope extends InheritedWidget {
   final DevtoolsTheme theme;
 
   @override
-  bool updateShouldNotify(DevtoolsThemeScope oldWidget) => !identical(theme, oldWidget.theme);
+  bool updateShouldNotify(DevtoolsThemeScope oldWidget) => theme != oldWidget.theme;
 }

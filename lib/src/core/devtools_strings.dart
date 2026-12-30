@@ -3,6 +3,9 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 import 'package:flutter/widgets.dart';
 
 import '../logs/log_entry.dart';
+import '../network/sim/sim_plan.dart' show SimOutcome;
+import '../network/sim/sim_rules.dart' show SimErrorKind;
+import '../router/route_entry.dart';
 
 /// All user-visible text of the toolkit. English and Indonesian are built in.
 ///
@@ -61,6 +64,7 @@ abstract class DevtoolsStrings {
   String get tabLogs;
   String get tabDb;
   String get tabXray;
+  String get tabRouter;
   String get menuOpen;
   String get menuClose;
 
@@ -124,6 +128,22 @@ abstract class DevtoolsStrings {
   String levelName(LogLevel level);
   String logCount(int count);
 
+  // Logs: report and files
+  String get logsMore;
+  String get reportShare;
+  String get reportCopy;
+  String get reportSave;
+  String get reportCopied;
+  String reportSaved(String path);
+  String get reportSaveFailed;
+  String get logFiles;
+  String get logFilesEmpty;
+  String get logFilesDisabled;
+  String get logFileCopied;
+  String get logFileShare;
+  String get logFilesDelete;
+  String get logFileReadFailed;
+
   // DB
   String get dbTitle;
   String get dbIntro;
@@ -152,6 +172,155 @@ abstract class DevtoolsStrings {
   String get xrayQuickOn;
   String get xrayQuickOff;
   String get xrayItemHint;
+  String get xrayScopeNote;
+  String xrayOffScreenCount(int count);
+  String get xrayOffScreen;
+  String get xrayShowAllWidgets;
+  String get xrayShowAllWidgetsHint;
+  String xraySelectedCount(int count);
+  String get xrayClearSelection;
+  String get xraySelectForGeneration;
+  String get xrayUnselect;
+  String get xraySelectRow;
+  String get xrayExportSelection;
+  String get xraySelectionCopy;
+  String get xraySelectionCopied;
+  String get xraySelectionShare;
+  String get xraySelectionSave;
+  String xraySelectionSaved(String path);
+  String get xraySelectionSaveFailed;
+  String get xraySelectionNothing;
+  String get xraySource;
+  String get xraySourceUnknown;
+  String get xrayLocate;
+  String get xrayLocateBack;
+  String get xrayA11yHint;
+  String get xrayLocateOnlyHint;
+  String get xrayLocateScrolledOut;
+  String get xrayLocateScrollTo;
+  String get xrayLocateSelect;
+  String get xrayLocateSelected;
+  String get xrayLocateScrolled;
+  String get xrayLocateOffScreen;
+  String get xrayLocateGone;
+  String get xrayLocateCovered;
+  String get xrayLayerPage;
+  String get xrayLayerDialog;
+  String get xrayLayerSheet;
+  String get xrayLayerMenu;
+  String get xrayLayerDrawer;
+  String get xrayLayerSnackbar;
+  String get xrayLayerBanner;
+  String get xrayLayerTooltip;
+  String get xrayLayerCovered;
+  String get xrayRename;
+  String get xrayRenameTitle;
+  String get xrayRenameField;
+  String get xrayRenameSave;
+  String get xrayRenameCancel;
+  String get xrayRenameReset;
+  String get xrayCustomBadge;
+  String get xrayIdValid;
+  String get xrayIdEmpty;
+  String get xrayIdSpaces;
+  String get xrayIdUppercase;
+  String get xrayIdLeadingDigit;
+  String get xrayIdInvalidChars;
+  String get xrayIdUnderscores;
+  String get xrayIdTooLong;
+  String get xrayIdClash;
+  String get xrayNaming;
+  String get xrayNamingTitle;
+  String get xrayNamingField;
+  String get xrayNamingPlaceholders;
+  String get xrayNamingPreview;
+  String get xrayNamingPreviewNone;
+  String get xrayNamingReset;
+  String get xrayNamingApply;
+  String get xrayNamingKeeps;
+  String get xrayNamingUnknown;
+
+  // Values
+  String get valueTypesShow;
+  String get valueTypesHide;
+  String valueOpaqueHint(String type);
+
+  // Router
+  String get routerNotInstalled;
+  String get routerEmpty;
+  String get routerStack;
+  String get routerHistory;
+  String get routerSearchHint;
+  String get routerCurrent;
+  String get routerHistoryEmpty;
+  String get routerPathParams;
+  String get routerQueryParams;
+  String get routerArguments;
+  String get routerExtra;
+  String get routerNoValues;
+  String get routerRoute;
+  String get routerLocation;
+  String get routerEvent;
+  String get routerDepthLabel;
+  String get routerTime;
+  String get routerPrevious;
+  String get routerNavigator;
+  String get routerRouteType;
+  String get routerCopyName;
+  String get routerNameCopied;
+  String get routerCopyEntry;
+  String get routerEntryCopied;
+  String get routerClearHistory;
+  String routerEventName(RouteEventType type);
+  String routerDepth(int depth);
+  String routerRouteCount(int count);
+  String routerEventCount(int count);
+
+  // Network Simulation
+  String get tabSimulation;
+  String get simMaster;
+  String get simMasterHint;
+  String get simActiveBanner;
+  String get simReset;
+  String get simSummaryTitle;
+  String get simSummaryOff;
+  String get simSummaryNone;
+  String get simSummaryOffline;
+  String simSummaryDelay(int ms, int jitterMs);
+  String simSummaryError(SimErrorKind kind, int statusCode);
+  String simSummaryMock(int statusCode);
+  String get simOffline;
+  String get simOfflineHint;
+  String get simDelay;
+  String get simDelayHint;
+  String get simPresetSlow3g;
+  String get simPreset2g;
+  String get simPreset500;
+  String get simPreset2s;
+  String get simDelayMs;
+  String get simJitterMs;
+  String get simError;
+  String get simErrorHint;
+  String simErrorKindLabel(SimErrorKind kind);
+  String get simErrorStatusCode;
+  String get simErrorBody;
+  String get simMock;
+  String get simMockHint;
+  String get simMockStatus;
+  String get simMockHeaders;
+  String get simMockHeadersHint;
+  String get simMockBody;
+  String get simJsonValid;
+  String simJsonInvalid(String message);
+  String simHeaderInvalid(String line);
+  String get simStatusInvalid;
+  String get simNotApplied;
+  String get simExclusiveNote;
+  String get simBadge;
+  String simDelayed(int ms);
+  String simOutcomeLabel(SimOutcome outcome, int? statusCode);
+  String get simRuleApplied;
+  String get simNoteSimulated;
 }
 
 /// Delivers the resolved [DevtoolsStrings] down the tree.
@@ -350,6 +519,361 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get xrayQuickOff => 'Xray badges off';
   @override
   String get xrayItemHint => 'Tap: toggle badges. Long-press: inventory.';
+  @override
+  String get xrayScopeNote =>
+      'Lists the widgets currently built. Long lists build rows lazily, so rows you have not scrolled to are not included: scroll, then Rescan.';
+  @override
+  String xrayOffScreenCount(int count) => '$count off screen (built, not visible)';
+  @override
+  String get xrayOffScreen => 'Off screen';
+  @override
+  String get xrayShowAllWidgets => 'Show all widgets';
+  @override
+  String get xrayShowAllWidgetsHint =>
+      'Also list Text and other non-actionable widgets so you can select them.';
+  @override
+  String xraySelectedCount(int count) => '$count selected';
+  @override
+  String get xrayClearSelection => 'Clear selection';
+  @override
+  String get xraySelectForGeneration => 'Select for generation';
+  @override
+  String get xrayUnselect => 'Unselect';
+  @override
+  String get xraySelectRow => 'Select for generation';
+  @override
+  String get xrayExportSelection => 'Export selection';
+  @override
+  String get xraySelectionCopy => 'Copy selection JSON';
+  @override
+  String get xraySelectionCopied => 'Selection copied';
+  @override
+  String get xraySelectionShare => 'Share selection';
+  @override
+  String get xraySelectionSave => 'Save selection to file';
+  @override
+  String xraySelectionSaved(String path) => 'Selection saved: $path';
+  @override
+  String get xraySelectionSaveFailed => 'Could not save the selection';
+  @override
+  String get xraySelectionNothing => 'Select at least one widget first';
+  @override
+  String get xraySource => 'Source';
+  @override
+  String get xraySourceUnknown =>
+      'Not available (needs a debug build with --track-widget-creation); matched by screen, type and label';
+  @override
+  String get xrayLocate => 'Show on screen';
+  @override
+  String get xrayLocateBack => 'Back to Xray';
+  @override
+  String get xrayA11yHint => 'No id possible (built by Flutter). Accessibility label';
+  @override
+  String get xrayLocateOnlyHint =>
+      'Locate only: no widget in your source maps to it, so an id cannot be injected';
+  @override
+  String get xrayLocateScrolledOut =>
+      'This widget is scrolled out of a list, so it is not built right now and cannot be highlighted. Scroll to it, or scroll back by hand and Rescan.';
+  @override
+  String get xrayLocateScrollTo => 'Scroll to it';
+  @override
+  String get xrayLocateSelect => 'Select';
+  @override
+  String get xrayLocateSelected => 'Selected';
+  @override
+  String get xrayLocateScrolled => 'Scrolled into view';
+  @override
+  String get xrayLocateOffScreen =>
+      'This widget is built but out of view, and it could not be scrolled into view.';
+  @override
+  String get xrayLocateGone =>
+      'This widget is gone: the page changed or it was rebuilt. Rescan to refresh the list.';
+  @override
+  String get xrayLocateCovered =>
+      'This widget is behind a dialog, sheet or menu that is open. Close that first.';
+  @override
+  String get xrayLayerPage => 'Page';
+  @override
+  String get xrayLayerDialog => 'Dialog';
+  @override
+  String get xrayLayerSheet => 'Bottom sheet';
+  @override
+  String get xrayLayerMenu => 'Menu';
+  @override
+  String get xrayLayerDrawer => 'Drawer';
+  @override
+  String get xrayLayerSnackbar => 'Snackbar';
+  @override
+  String get xrayLayerBanner => 'Banner';
+  @override
+  String get xrayLayerTooltip => 'Tooltip';
+  @override
+  String get xrayLayerCovered => 'Hidden behind another widget or an open dialog (not tappable)';
+  @override
+  String get xrayRename => 'Rename ID';
+  @override
+  String get xrayRenameTitle => 'Custom ID';
+  @override
+  String get xrayRenameField => 'ID (snake_case)';
+  @override
+  String get xrayRenameSave => 'Save';
+  @override
+  String get xrayRenameCancel => 'Cancel';
+  @override
+  String get xrayRenameReset => 'Reset to suggested';
+  @override
+  String get xrayCustomBadge => 'custom';
+  @override
+  String get xrayIdValid => 'Valid ID';
+  @override
+  String get xrayIdEmpty => 'The ID cannot be empty.';
+  @override
+  String get xrayIdSpaces => 'No spaces: use underscores.';
+  @override
+  String get xrayIdUppercase => 'Use lowercase letters only.';
+  @override
+  String get xrayIdLeadingDigit => 'Cannot start with a digit.';
+  @override
+  String get xrayIdInvalidChars => 'Only a-z, 0-9 and underscore are allowed.';
+  @override
+  String get xrayIdUnderscores => 'No leading, trailing or double underscores.';
+  @override
+  String get xrayIdTooLong => 'Too long (80 characters at most).';
+  @override
+  String get xrayIdClash =>
+      'Another ID in the selection or scan is already the same; the export adds a numeric suffix.';
+  @override
+  String get xrayNaming => 'Naming';
+  @override
+  String get xrayNamingTitle => 'Naming template';
+  @override
+  String get xrayNamingField => 'Template';
+  @override
+  String get xrayNamingPlaceholders => 'Placeholders: {screen} {file} {widget} {label} {index}';
+  @override
+  String get xrayNamingPreview => 'Preview';
+  @override
+  String get xrayNamingPreviewNone => 'Scan a screen to see a preview.';
+  @override
+  String get xrayNamingReset => 'Reset to default';
+  @override
+  String get xrayNamingApply => 'Apply';
+  @override
+  String get xrayNamingKeeps => 'IDs you renamed by hand are kept.';
+  @override
+  String get xrayNamingUnknown => 'Unknown placeholder';
+
+  @override
+  String get logsMore => 'More';
+  @override
+  String get reportShare => 'Share report';
+  @override
+  String get reportCopy => 'Copy report';
+  @override
+  String get reportSave => 'Save report';
+  @override
+  String get reportCopied => 'Report copied';
+  @override
+  String reportSaved(String path) => 'Report saved: $path';
+  @override
+  String get reportSaveFailed => 'Could not save the report';
+  @override
+  String get logFiles => 'Log files';
+  @override
+  String get logFilesEmpty => 'No log files yet.';
+  @override
+  String get logFilesDisabled =>
+      'File logging is off. Set LogsConfig(enableFileLog: true) to keep logs across restarts.';
+  @override
+  String get logFileCopied => 'File content copied';
+  @override
+  String get logFileShare => 'Share file';
+  @override
+  String get logFilesDelete => 'Delete log files';
+  @override
+  String get logFileReadFailed => 'Could not read this file.';
+
+  @override
+  String get valueTypesShow => 'Show value types';
+  @override
+  String get valueTypesHide => 'Hide value types';
+  @override
+  String valueOpaqueHint(String type) =>
+      '$type has no readable fields. Add toJson() or use freezed / Equatable to see them.';
+
+  @override
+  String get tabRouter => 'Router';
+  @override
+  String get routerNotInstalled =>
+      'Router inspector is off. Add DevtoolsNavigatorObserver() to MaterialApp.navigatorObservers.';
+  @override
+  String get routerEmpty => 'No routes recorded yet.';
+  @override
+  String get routerStack => 'Stack';
+  @override
+  String get routerHistory => 'History';
+  @override
+  String get routerSearchHint => 'Search route, param or value';
+  @override
+  String get routerCurrent => 'Current';
+  @override
+  String get routerHistoryEmpty => 'No matching events.';
+  @override
+  String get routerPathParams => 'Path params';
+  @override
+  String get routerQueryParams => 'Query params';
+  @override
+  String get routerArguments => 'Arguments';
+  @override
+  String get routerExtra => 'Extra';
+  @override
+  String get routerNoValues => 'No parsed values for this route.';
+  @override
+  String get routerRoute => 'Route';
+  @override
+  String get routerLocation => 'Path / URI';
+  @override
+  String get routerEvent => 'Event';
+  @override
+  String get routerDepthLabel => 'Depth';
+  @override
+  String get routerTime => 'Time';
+  @override
+  String get routerPrevious => 'Previous';
+  @override
+  String get routerNavigator => 'Navigator';
+  @override
+  String get routerRouteType => 'Route type';
+  @override
+  String get routerCopyName => 'Copy route name';
+  @override
+  String get routerNameCopied => 'Route name copied';
+  @override
+  String get routerCopyEntry => 'Copy route details';
+  @override
+  String get routerEntryCopied => 'Route details copied';
+  @override
+  String get routerClearHistory => 'Clear history';
+  @override
+  String routerEventName(RouteEventType type) => switch (type) {
+    RouteEventType.push => 'Push',
+    RouteEventType.pop => 'Pop',
+    RouteEventType.replace => 'Replace',
+    RouteEventType.remove => 'Remove',
+  };
+  @override
+  String routerDepth(int depth) => 'Depth $depth';
+  @override
+  String routerRouteCount(int count) => count == 1 ? '1 route' : '$count routes';
+  @override
+  String routerEventCount(int count) => count == 1 ? '1 event' : '$count events';
+
+  @override
+  String get tabSimulation => 'Simulation';
+  @override
+  String get simMaster => 'Network simulation';
+  @override
+  String get simMasterHint => 'Alter requests to test slow or broken networks. Off by default.';
+  @override
+  String get simActiveBanner => 'Simulation is ON: requests are being altered.';
+  @override
+  String get simReset => 'Reset all';
+  @override
+  String get simSummaryTitle => 'Now';
+  @override
+  String get simSummaryOff => 'Simulation is off. Requests are untouched.';
+  @override
+  String get simSummaryNone => 'On, but no rule is enabled.';
+  @override
+  String get simSummaryOffline => 'Offline';
+  @override
+  String simSummaryDelay(int ms, int jitterMs) =>
+      jitterMs > 0 ? 'Delay $ms ms ± $jitterMs' : 'Delay $ms ms';
+  @override
+  String simSummaryError(SimErrorKind kind, int statusCode) =>
+      'Forced ${kind == SimErrorKind.status ? '$statusCode' : simErrorKindLabel(kind).toLowerCase()}';
+  @override
+  String simSummaryMock(int statusCode) => 'Mock $statusCode';
+  @override
+  String get simOffline => 'Offline';
+  @override
+  String get simOfflineHint => 'Every request fails at once, as with no connectivity.';
+  @override
+  String get simDelay => 'Delay';
+  @override
+  String get simDelayHint => 'Latency added before each request goes out.';
+  @override
+  String get simPresetSlow3g => 'Slow 3G';
+  @override
+  String get simPreset2g => '2G';
+  @override
+  String get simPreset500 => '500 ms';
+  @override
+  String get simPreset2s => '2 s';
+  @override
+  String get simDelayMs => 'Delay (ms)';
+  @override
+  String get simJitterMs => 'Jitter ± (ms)';
+  @override
+  String get simError => 'Force error';
+  @override
+  String get simErrorHint => 'Fail every request with the chosen error.';
+  @override
+  String simErrorKindLabel(SimErrorKind kind) => switch (kind) {
+    SimErrorKind.connectionTimeout => 'Connection timeout',
+    SimErrorKind.receiveTimeout => 'Receive timeout',
+    SimErrorKind.connectionRefused => 'Connection refused',
+    SimErrorKind.noRoute => 'No route',
+    SimErrorKind.status => 'Status code',
+  };
+  @override
+  String get simErrorStatusCode => 'Status code';
+  @override
+  String get simErrorBody => 'Response body (optional)';
+  @override
+  String get simMock => 'Mock response';
+  @override
+  String get simMockHint => 'Answer every request with your own response. Nothing is sent.';
+  @override
+  String get simMockStatus => 'Status code';
+  @override
+  String get simMockHeaders => 'Headers (optional)';
+  @override
+  String get simMockHeadersHint => 'One per line, Name: value';
+  @override
+  String get simMockBody => 'JSON body';
+  @override
+  String get simJsonValid => 'Valid JSON';
+  @override
+  String simJsonInvalid(String message) => 'Invalid JSON: $message';
+  @override
+  String simHeaderInvalid(String line) => 'Header line needs "Name: value": $line';
+  @override
+  String get simStatusInvalid => 'Status must be 100 to 599';
+  @override
+  String get simNotApplied => 'Not applied until fixed.';
+  @override
+  String get simExclusiveNote => 'Force error and Mock response cannot both be on.';
+  @override
+  String get simBadge => 'SIM';
+  @override
+  String simDelayed(int ms) => 'delayed $ms ms';
+  @override
+  String simOutcomeLabel(SimOutcome outcome, int? statusCode) => switch (outcome) {
+    SimOutcome.none => '',
+    SimOutcome.offline => 'offline',
+    SimOutcome.connectionTimeout => 'forced connection timeout',
+    SimOutcome.receiveTimeout => 'forced receive timeout',
+    SimOutcome.connectionRefused => 'forced connection refused',
+    SimOutcome.noRoute => 'forced no route',
+    SimOutcome.status => 'forced ${statusCode ?? ''}'.trim(),
+    SimOutcome.mock => 'mocked ${statusCode ?? ''}'.trim(),
+  };
+  @override
+  String get simRuleApplied => 'Rule applied';
+  @override
+  String get simNoteSimulated =>
+      'Simulated by Network Simulation. This result is not real: it did not come from the server.';
 }
 
 /// Indonesian.
@@ -538,4 +1062,361 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get xrayQuickOff => 'Badge Xray mati';
   @override
   String get xrayItemHint => 'Ketuk: nyala/mati badge. Tekan lama: inventaris.';
+  @override
+  String get xrayScopeNote =>
+      'Menampilkan widget yang sedang dibangun. Daftar panjang dibangun bertahap, jadi baris yang belum digulir tidak ikut: gulir, lalu Pindai ulang.';
+  @override
+  String xrayOffScreenCount(int count) => '$count di luar layar (sudah dibangun, tidak terlihat)';
+  @override
+  String get xrayOffScreen => 'Di luar layar';
+  @override
+  String get xrayShowAllWidgets => 'Tampilkan semua widget';
+  @override
+  String get xrayShowAllWidgetsHint =>
+      'Tampilkan juga Text dan widget non-aksi lain agar bisa dipilih.';
+  @override
+  String xraySelectedCount(int count) => '$count dipilih';
+  @override
+  String get xrayClearSelection => 'Hapus pilihan';
+  @override
+  String get xraySelectForGeneration => 'Pilih untuk generate';
+  @override
+  String get xrayUnselect => 'Batalkan pilihan';
+  @override
+  String get xraySelectRow => 'Pilih untuk generate';
+  @override
+  String get xrayExportSelection => 'Ekspor pilihan';
+  @override
+  String get xraySelectionCopy => 'Salin JSON pilihan';
+  @override
+  String get xraySelectionCopied => 'Pilihan tersalin';
+  @override
+  String get xraySelectionShare => 'Bagikan pilihan';
+  @override
+  String get xraySelectionSave => 'Simpan pilihan ke file';
+  @override
+  String xraySelectionSaved(String path) => 'Pilihan disimpan: $path';
+  @override
+  String get xraySelectionSaveFailed => 'Pilihan gagal disimpan';
+  @override
+  String get xraySelectionNothing => 'Pilih minimal satu widget dulu';
+  @override
+  String get xraySource => 'Sumber';
+  @override
+  String get xraySourceUnknown =>
+      'Tidak tersedia (butuh build debug dengan --track-widget-creation); dicocokkan lewat layar, tipe, dan label';
+  @override
+  String get xrayLocate => 'Tampilkan di layar';
+  @override
+  String get xrayLocateBack => 'Kembali ke Xray';
+  @override
+  String get xrayA11yHint => 'Tidak bisa diberi id (dibuat Flutter). Label aksesibilitas';
+  @override
+  String get xrayLocateOnlyHint =>
+      'Hanya bisa dilokasikan: tidak ada widget di source Anda yang cocok, jadi id tidak bisa disuntikkan';
+  @override
+  String get xrayLocateScrolledOut =>
+      'Widget ini tergulir keluar dari daftar sehingga sedang tidak dibangun dan tidak bisa disorot. Gulir ke sana, atau gulir kembali manual lalu Pindai ulang.';
+  @override
+  String get xrayLocateScrollTo => 'Gulir ke sana';
+  @override
+  String get xrayLocateSelect => 'Pilih';
+  @override
+  String get xrayLocateSelected => 'Terpilih';
+  @override
+  String get xrayLocateScrolled => 'Digulir ke area terlihat';
+  @override
+  String get xrayLocateOffScreen =>
+      'Widget ini sudah dibangun tapi di luar layar, dan tidak bisa digulir ke area terlihat.';
+  @override
+  String get xrayLocateGone =>
+      'Widget ini sudah tidak ada: halaman berubah atau widget dibangun ulang. Pindai ulang untuk menyegarkan daftar.';
+  @override
+  String get xrayLocateCovered =>
+      'Widget ini ada di balik dialog, sheet, atau menu yang sedang terbuka. Tutup dulu.';
+  @override
+  String get xrayLayerPage => 'Halaman';
+  @override
+  String get xrayLayerDialog => 'Dialog';
+  @override
+  String get xrayLayerSheet => 'Bottom sheet';
+  @override
+  String get xrayLayerMenu => 'Menu';
+  @override
+  String get xrayLayerDrawer => 'Drawer';
+  @override
+  String get xrayLayerSnackbar => 'Snackbar';
+  @override
+  String get xrayLayerBanner => 'Banner';
+  @override
+  String get xrayLayerTooltip => 'Tooltip';
+  @override
+  String get xrayLayerCovered =>
+      'Tertutup widget lain atau dialog yang terbuka (tidak bisa disentuh)';
+  @override
+  String get xrayRename => 'Ubah ID';
+  @override
+  String get xrayRenameTitle => 'ID kustom';
+  @override
+  String get xrayRenameField => 'ID (snake_case)';
+  @override
+  String get xrayRenameSave => 'Simpan';
+  @override
+  String get xrayRenameCancel => 'Batal';
+  @override
+  String get xrayRenameReset => 'Kembalikan ke saran';
+  @override
+  String get xrayCustomBadge => 'kustom';
+  @override
+  String get xrayIdValid => 'ID valid';
+  @override
+  String get xrayIdEmpty => 'ID tidak boleh kosong.';
+  @override
+  String get xrayIdSpaces => 'Tanpa spasi: pakai garis bawah.';
+  @override
+  String get xrayIdUppercase => 'Gunakan huruf kecil saja.';
+  @override
+  String get xrayIdLeadingDigit => 'Tidak boleh diawali angka.';
+  @override
+  String get xrayIdInvalidChars => 'Hanya a-z, 0-9, dan garis bawah yang boleh.';
+  @override
+  String get xrayIdUnderscores => 'Tanpa garis bawah di awal, akhir, atau ganda.';
+  @override
+  String get xrayIdTooLong => 'Terlalu panjang (maksimal 80 karakter).';
+  @override
+  String get xrayIdClash =>
+      'ID lain di pilihan atau hasil pindai sudah sama; ekspor akan menambah akhiran angka.';
+  @override
+  String get xrayNaming => 'Penamaan';
+  @override
+  String get xrayNamingTitle => 'Templat penamaan';
+  @override
+  String get xrayNamingField => 'Templat';
+  @override
+  String get xrayNamingPlaceholders => 'Placeholder: {screen} {file} {widget} {label} {index}';
+  @override
+  String get xrayNamingPreview => 'Pratinjau';
+  @override
+  String get xrayNamingPreviewNone => 'Pindai layar untuk melihat pratinjau.';
+  @override
+  String get xrayNamingReset => 'Kembalikan ke bawaan';
+  @override
+  String get xrayNamingApply => 'Terapkan';
+  @override
+  String get xrayNamingKeeps => 'ID yang Anda ubah manual tetap dipertahankan.';
+  @override
+  String get xrayNamingUnknown => 'Placeholder tidak dikenal';
+
+  @override
+  String get logsMore => 'Lainnya';
+  @override
+  String get reportShare => 'Bagikan laporan';
+  @override
+  String get reportCopy => 'Salin laporan';
+  @override
+  String get reportSave => 'Simpan laporan';
+  @override
+  String get reportCopied => 'Laporan tersalin';
+  @override
+  String reportSaved(String path) => 'Laporan disimpan: $path';
+  @override
+  String get reportSaveFailed => 'Laporan gagal disimpan';
+  @override
+  String get logFiles => 'File log';
+  @override
+  String get logFilesEmpty => 'Belum ada file log.';
+  @override
+  String get logFilesDisabled =>
+      'Log ke file mati. Atur LogsConfig(enableFileLog: true) agar log tersimpan setelah aplikasi ditutup.';
+  @override
+  String get logFileCopied => 'Isi file tersalin';
+  @override
+  String get logFileShare => 'Bagikan file';
+  @override
+  String get logFilesDelete => 'Hapus file log';
+  @override
+  String get logFileReadFailed => 'File ini tidak bisa dibaca.';
+
+  @override
+  String get valueTypesShow => 'Tampilkan tipe nilai';
+  @override
+  String get valueTypesHide => 'Sembunyikan tipe nilai';
+  @override
+  String valueOpaqueHint(String type) =>
+      '$type tidak punya field yang bisa dibaca. Tambahkan toJson() atau pakai freezed / Equatable agar terlihat.';
+
+  @override
+  String get tabRouter => 'Router';
+  @override
+  String get routerNotInstalled =>
+      'Router inspector belum aktif. Tambahkan DevtoolsNavigatorObserver() ke MaterialApp.navigatorObservers.';
+  @override
+  String get routerEmpty => 'Belum ada rute yang tercatat.';
+  @override
+  String get routerStack => 'Stack';
+  @override
+  String get routerHistory => 'Riwayat';
+  @override
+  String get routerSearchHint => 'Cari rute, parameter, atau nilai';
+  @override
+  String get routerCurrent => 'Aktif';
+  @override
+  String get routerHistoryEmpty => 'Tidak ada kejadian yang cocok.';
+  @override
+  String get routerPathParams => 'Parameter path';
+  @override
+  String get routerQueryParams => 'Parameter query';
+  @override
+  String get routerArguments => 'Argumen';
+  @override
+  String get routerExtra => 'Extra';
+  @override
+  String get routerNoValues => 'Rute ini tidak punya nilai hasil parsing.';
+  @override
+  String get routerRoute => 'Rute';
+  @override
+  String get routerLocation => 'Path / URI';
+  @override
+  String get routerEvent => 'Kejadian';
+  @override
+  String get routerDepthLabel => 'Kedalaman';
+  @override
+  String get routerTime => 'Waktu';
+  @override
+  String get routerPrevious => 'Sebelumnya';
+  @override
+  String get routerNavigator => 'Navigator';
+  @override
+  String get routerRouteType => 'Tipe rute';
+  @override
+  String get routerCopyName => 'Salin nama rute';
+  @override
+  String get routerNameCopied => 'Nama rute tersalin';
+  @override
+  String get routerCopyEntry => 'Salin detail rute';
+  @override
+  String get routerEntryCopied => 'Detail rute tersalin';
+  @override
+  String get routerClearHistory => 'Hapus riwayat';
+  @override
+  String routerEventName(RouteEventType type) => switch (type) {
+    RouteEventType.push => 'Push',
+    RouteEventType.pop => 'Pop',
+    RouteEventType.replace => 'Ganti',
+    RouteEventType.remove => 'Hapus',
+  };
+  @override
+  String routerDepth(int depth) => 'Kedalaman $depth';
+  @override
+  String routerRouteCount(int count) => '$count rute';
+  @override
+  String routerEventCount(int count) => '$count kejadian';
+
+  @override
+  String get tabSimulation => 'Simulasi';
+  @override
+  String get simMaster => 'Simulasi jaringan';
+  @override
+  String get simMasterHint =>
+      'Ubah request untuk menguji jaringan lambat atau rusak. Mati secara bawaan.';
+  @override
+  String get simActiveBanner => 'Simulasi AKTIF: request sedang diubah.';
+  @override
+  String get simReset => 'Reset semua';
+  @override
+  String get simSummaryTitle => 'Saat ini';
+  @override
+  String get simSummaryOff => 'Simulasi mati. Request tidak diubah.';
+  @override
+  String get simSummaryNone => 'Aktif, tetapi belum ada aturan yang dinyalakan.';
+  @override
+  String get simSummaryOffline => 'Offline';
+  @override
+  String simSummaryDelay(int ms, int jitterMs) =>
+      jitterMs > 0 ? 'Tunda $ms ms ± $jitterMs' : 'Tunda $ms ms';
+  @override
+  String simSummaryError(SimErrorKind kind, int statusCode) =>
+      'Paksa ${kind == SimErrorKind.status ? '$statusCode' : simErrorKindLabel(kind).toLowerCase()}';
+  @override
+  String simSummaryMock(int statusCode) => 'Mock $statusCode';
+  @override
+  String get simOffline => 'Offline';
+  @override
+  String get simOfflineHint => 'Semua request langsung gagal, seperti tanpa koneksi.';
+  @override
+  String get simDelay => 'Tunda';
+  @override
+  String get simDelayHint => 'Latensi tambahan sebelum setiap request dikirim.';
+  @override
+  String get simPresetSlow3g => '3G lambat';
+  @override
+  String get simPreset2g => '2G';
+  @override
+  String get simPreset500 => '500 ms';
+  @override
+  String get simPreset2s => '2 dtk';
+  @override
+  String get simDelayMs => 'Tunda (ms)';
+  @override
+  String get simJitterMs => 'Jitter ± (ms)';
+  @override
+  String get simError => 'Paksa error';
+  @override
+  String get simErrorHint => 'Gagalkan setiap request dengan error yang dipilih.';
+  @override
+  String simErrorKindLabel(SimErrorKind kind) => switch (kind) {
+    SimErrorKind.connectionTimeout => 'Timeout koneksi',
+    SimErrorKind.receiveTimeout => 'Timeout terima data',
+    SimErrorKind.connectionRefused => 'Koneksi ditolak',
+    SimErrorKind.noRoute => 'Tidak ada rute',
+    SimErrorKind.status => 'Kode status',
+  };
+  @override
+  String get simErrorStatusCode => 'Kode status';
+  @override
+  String get simErrorBody => 'Isi respons (opsional)';
+  @override
+  String get simMock => 'Respons mock';
+  @override
+  String get simMockHint => 'Jawab setiap request dengan respons buatanmu. Tidak ada yang dikirim.';
+  @override
+  String get simMockStatus => 'Kode status';
+  @override
+  String get simMockHeaders => 'Header (opsional)';
+  @override
+  String get simMockHeadersHint => 'Satu per baris, Nama: nilai';
+  @override
+  String get simMockBody => 'Isi JSON';
+  @override
+  String get simJsonValid => 'JSON valid';
+  @override
+  String simJsonInvalid(String message) => 'JSON tidak valid: $message';
+  @override
+  String simHeaderInvalid(String line) => 'Baris header harus "Nama: nilai": $line';
+  @override
+  String get simStatusInvalid => 'Status harus 100 sampai 599';
+  @override
+  String get simNotApplied => 'Belum dipakai sampai diperbaiki.';
+  @override
+  String get simExclusiveNote => 'Paksa error dan Respons mock tidak bisa menyala bersamaan.';
+  @override
+  String get simBadge => 'SIM';
+  @override
+  String simDelayed(int ms) => 'ditunda $ms ms';
+  @override
+  String simOutcomeLabel(SimOutcome outcome, int? statusCode) => switch (outcome) {
+    SimOutcome.none => '',
+    SimOutcome.offline => 'offline',
+    SimOutcome.connectionTimeout => 'dipaksa timeout koneksi',
+    SimOutcome.receiveTimeout => 'dipaksa timeout terima data',
+    SimOutcome.connectionRefused => 'dipaksa koneksi ditolak',
+    SimOutcome.noRoute => 'dipaksa tanpa rute',
+    SimOutcome.status => 'dipaksa ${statusCode ?? ''}'.trim(),
+    SimOutcome.mock => 'di-mock ${statusCode ?? ''}'.trim(),
+  };
+  @override
+  String get simRuleApplied => 'Aturan yang dipakai';
+  @override
+  String get simNoteSimulated =>
+      'Disimulasikan oleh Simulasi Jaringan. Hasil ini tidak nyata: bukan dari server.';
 }

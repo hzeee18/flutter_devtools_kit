@@ -230,6 +230,8 @@ class DevtoolsListRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: t.textPrimary.withValues(alpha: 0.08),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: t.sizes.rowMinHeight),
         child: Padding(
