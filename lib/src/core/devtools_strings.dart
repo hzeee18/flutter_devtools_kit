@@ -298,6 +298,7 @@ abstract class DevtoolsStrings {
   String get simPassThroughHint;
   String get simDelayIgnored;
   String get simIdleBanner;
+  String simMatched(String pattern);
   String get simOffline;
   String get simOfflineHint;
   String get simDelay;
@@ -821,6 +822,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simDelayIgnored => 'Not applied: an offline request never leaves.';
   @override
   String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
+  @override
+  String simMatched(String pattern) => 'matched $pattern';
   @override
   String get simOffline => 'Offline';
   @override
@@ -1384,6 +1387,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simDelayIgnored => 'Tidak dipakai: request offline tidak pernah berangkat.';
   @override
   String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
+  @override
+  String simMatched(String pattern) => 'cocok $pattern';
   @override
   String get simOffline => 'Offline';
   @override

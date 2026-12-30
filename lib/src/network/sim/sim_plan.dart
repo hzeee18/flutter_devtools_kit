@@ -28,7 +28,12 @@ enum SimOutcome {
 /// Immutable record of the rule that applied to a request.
 @immutable
 class NetworkSimulation {
-  const NetworkSimulation({this.delay, this.outcome = SimOutcome.none, this.statusCode});
+  const NetworkSimulation({
+    this.delay,
+    this.outcome = SimOutcome.none,
+    this.statusCode,
+    this.pattern,
+  });
 
   /// Latency that was added, if any.
   final Duration? delay;
@@ -36,6 +41,11 @@ class NetworkSimulation {
 
   /// Status of a forced / mocked response.
   final int? statusCode;
+
+  /// The endpoint pattern that claimed this request, or null when the global
+  /// rules applied. With several rules in play, this is how a tester sees
+  /// which one fired instead of guessing.
+  final String? pattern;
 
   /// The request never reached the network.
   bool get skipsNetwork => outcome != SimOutcome.none;
@@ -61,6 +71,7 @@ class SimPlan {
     this.statusCode = 0,
     this.body = '',
     this.headers = const <String, String>{},
+    this.pattern,
   });
 
   /// Latency to add before anything else happens.
@@ -69,6 +80,9 @@ class SimPlan {
   final int statusCode;
   final String body;
   final Map<String, String> headers;
+
+  /// The endpoint pattern that produced this plan; null for the global rules.
+  final String? pattern;
 
   bool get hasDelay => delay > Duration.zero;
 
@@ -85,6 +99,7 @@ class SimPlan {
     delay: hasDelay ? delay : null,
     outcome: outcome,
     statusCode: isResponse ? statusCode : null,
+    pattern: pattern,
   );
 
   /// Waits for [delay] (returns at once when there is none).

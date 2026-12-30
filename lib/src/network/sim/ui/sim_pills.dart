@@ -20,6 +20,7 @@ class SimPills extends StatelessWidget {
     return <String>[
       if (outcome.isNotEmpty) '${s.simBadge} $outcome',
       if (delay != null) '${s.simBadge} ${s.simDelayed(delay.inMilliseconds)}',
+      if (sim.pattern != null) '${s.simBadge} ${s.simMatched(sim.pattern!)}',
     ];
   }
 

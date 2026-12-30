@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
+import 'package:flutter_devtools_kit/src/network/sim/ui/sim_pills.dart';
 // Plain `test` only: a widget binding would replace the HttpOverrides under test.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -612,6 +613,26 @@ void main() {
       for (final e in SimEffect.values) {
         expect(start.withEffect(e).delay.enabled, isTrue, reason: 'delay survives $e');
       }
+    });
+  });
+
+  group('provenance: which rule simulated a request', () {
+    test('the record says which pattern matched', () {
+      const plan = SimPlan(delay: Duration.zero, outcome: SimOutcome.mock, pattern: '*/users');
+      expect(plan.record.pattern, '*/users');
+    });
+
+    test('a global rule leaves the pattern null', () {
+      const plan = SimPlan(delay: Duration.zero, outcome: SimOutcome.mock);
+      expect(plan.record.pattern, isNull);
+    });
+
+    test('the pills name the pattern so several rules stay tellable apart', () {
+      const s = DevtoolsStringsEn();
+      const sim = NetworkSimulation(outcome: SimOutcome.mock, statusCode: 200, pattern: '*/users');
+      expect(SimPills.labels(s, sim).any((l) => l.contains('*/users')), isTrue);
+      const global = NetworkSimulation(outcome: SimOutcome.mock, statusCode: 200);
+      expect(SimPills.labels(s, global).any((l) => l.contains('matched')), isFalse);
     });
   });
 }
