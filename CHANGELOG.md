@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-30
 
 - **Network Simulation** (6th tool, "Simulation" in the menu): global fault injection
   for QA. Master on/off, **Offline**, **Delay** (presets Slow 3G / 2G / 500 ms /
@@ -133,7 +133,7 @@
 
 ## 0.1.0
 
-First release (private package).
+Initial release, before the package was published (internal use only).
 
 - `FlutterDevtoolsKit` wrapper: freely draggable floating button (clamped
   on-screen, no snapping) that remembers its position for the session and fans

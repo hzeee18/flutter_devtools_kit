@@ -3,10 +3,9 @@ description: >-
   In-app debug toolkit for Flutter: a draggable radial menu with network
   inspector, logs console, DB browser, route inspector and a QA widget-id
   inspector with a CLI generator.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/hzeee18/flutter_devtools_kit
 homepage: https://github.com/hzeee18/flutter_devtools_kit
-publish_to: none
 
 environment:
   sdk: ">=3.9.0 <4.0.0"

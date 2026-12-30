@@ -1,7 +1,7 @@
 # flutter_devtools_kit
 
-A private in-app debug toolkit for Flutter. Wrap your app once and get a
-draggable floating button that fans out a radial menu with six tools:
+An in-app debug toolkit for Flutter. Wrap your app once and get a draggable
+floating button that fans out a radial menu with six tools:
 
 | Tool | What it does |
 |------|--------------|
@@ -14,14 +14,16 @@ draggable floating button that fans out a radial menu with six tools:
 
 The UI follows the device language (English and Indonesian built in).
 
+> Community package. Not affiliated with, endorsed by, or part of Google or
+> the Flutter team. "Flutter" is a trademark of Google LLC.
+
 ## Install
 
 Three lines get you everything (Network, Logs, DB, Xray, Router):
 
 ```yaml
-dependencies:
-  flutter_devtools_kit:
-    git: https://github.com/hzeee18/flutter_devtools_kit   # or path: ../devtools
+dev_dependencies:
+  flutter_devtools_kit: ^0.2.0
 ```
 
 ```dart
