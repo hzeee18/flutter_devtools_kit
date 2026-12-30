@@ -351,25 +351,6 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
   Widget _buildResponse(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
     return _section(t, [
       SizedBox(height: t.spacing.xs),
-      Wrap(
-        spacing: t.spacing.xs,
-        runSpacing: t.spacing.xs,
-        children: [
-          for (final code in _statusPresets)
-            DevtoolsFilterChip(
-              key: ValueKey<String>('devtools_sim_status_$code'),
-              label: '$code',
-              selected: r.mock.statusCode == code,
-              color: t.statusColor(code),
-              onSelected: (_) {
-                _mockStatusCtrl.text = '$code';
-                setState(() => _mockStatusError = null);
-                _set(r.copyWith(mock: r.mock.copyWith(statusCode: code)));
-              },
-            ),
-        ],
-      ),
-      SizedBox(height: t.spacing.sm),
       SizedBox(
         width: 140,
         child: _NumberField(
@@ -416,10 +397,6 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
     ]);
   }
 }
-
-/// Statuses offered as chips. Unlike the old "force error" list this includes
-/// the successful ones, because answering with a 200 is the same feature.
-const List<int> _statusPresets = <int>[200, 201, 204, 400, 401, 403, 404, 429, 500, 502, 503];
 
 /// One line of a single-choice list.
 class _ChoiceRow extends StatelessWidget {

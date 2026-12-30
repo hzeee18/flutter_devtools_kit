@@ -105,7 +105,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_effect_respond')));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_status_429')));
+      await tester.enterText(find.byKey(const ValueKey<String>('devtools_sim_mock_status')), '429');
       await tester.pump();
       expect(s.rules.mock.statusCode, 429);
       expect(_summary(tester), 'Delay 3500 ms ± 1000  ·  Mock 429');
