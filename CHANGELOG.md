@@ -25,6 +25,13 @@
   `SimDelayRule.ms500` and `.s2` still exist for apps that set them.
 - The banner no longer claims requests are being altered when the master switch
   is on but nothing applies.
+- **Build Information on the Logs page.** Build mode, platform, OS and Dart
+  version and locale — plus anything the app supplies through
+  `LogsConfig.extraReportInfo`, such as its version, flavor or the signed-in
+  tester — are now on screen instead of only inside a copied crash report.
+  Collapsed by default, with a one-line summary, and copyable. The panel and
+  the report read the same map (`DevtoolsLogger.buildInfo`), so they cannot
+  drift apart. No new dependency: the app passes what only it knows.
 - Logs: an entry clipped by line wrapping can now always be expanded. The
   affordance used to be guessed from the character count, so a short message
   that wrapped past three lines was cut with no way to open it.

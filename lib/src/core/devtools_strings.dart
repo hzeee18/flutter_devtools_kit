@@ -116,6 +116,7 @@ abstract class DevtoolsStrings {
   String get allTags;
   String get logsCaptureConsole;
   String get logsCaptureConsoleHint;
+  String get logsBuildInfo;
   String get logsFilters;
   String get logsMuteHint;
   String get sourceApp;
@@ -470,6 +471,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   @override
   String get logsCaptureConsoleHint =>
       'debugPrint, print and Flutter errors. Off by default, nothing is buffered when off.';
+  @override
+  String get logsBuildInfo => 'Build Information';
   @override
   String get logsFilters => 'Filters';
   @override
@@ -1076,6 +1079,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
   @override
   String get logsCaptureConsoleHint =>
       'debugPrint, print, dan error Flutter. Mati secara default, saat mati tidak ada yang disimpan.';
+  @override
+  String get logsBuildInfo => 'Informasi Build';
   @override
   String get logsFilters => 'Filter';
   @override

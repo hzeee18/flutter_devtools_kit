@@ -6,7 +6,7 @@ floating button that fans out a radial menu with six tools:
 | Tool | What it does |
 |------|--------------|
 | **Network** | Captures Dio, `package:http` and plain `dart:io` requests. Search, filter, detail view, copy as cURL. |
-| **Logs** | App log console with levels, tags, search, mute patterns, optional console capture, copy / share. |
+| **Logs** | App log console with levels, tags, search, mute patterns, optional console capture, copy / share. Carries a **Build Information** panel: what the toolkit can detect plus whatever the app passes in `LogsConfig.extraReportInfo`. |
 | **DB** | Embeds [`db_lens`](https://pub.dev/packages/db_lens) to browse SQLite and SharedPreferences. |
 | **Xray** | QA widget identifier inspector (on-screen ID badges), pick-on-device selection, and a CLI that injects identifiers only for the widgets you picked (or, as a fallback, by widget type). |
 | **Router** | Live navigation stack and route history with parsed path / query params and arguments. Plain Navigator out of the box; go_router / auto_route optional. |

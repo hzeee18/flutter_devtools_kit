@@ -521,6 +521,64 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('the page shows device & app info, collapsed until asked', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final logger = DevtoolsLogger(
+        config: const LogsConfig(
+          extraReportInfo: <String, String>{'App version': '1.4.2 (87)', 'Flavor': 'staging'},
+        ),
+      );
+      await tester.pumpWidget(host(logger));
+      await tester.pump();
+
+      final row = find.byKey(const ValueKey<String>('devtools_logs_build_info'));
+      expect(row, findsOneWidget);
+      expect(
+        find.text('1.4.2 (87)'),
+        findsNothing,
+        reason: 'collapsed, so it does not push the logs down',
+      );
+
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text('App version'), findsOneWidget);
+      expect(find.text('1.4.2 (87)'), findsOneWidget);
+      expect(find.text('staging'), findsOneWidget);
+      expect(find.text('Build mode'), findsOneWidget, reason: 'detected facts show too');
+    });
+
+    testWidgets('without anything from the host it still shows what is detected', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(DevtoolsLogger()));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_logs_build_info')));
+      await tester.pumpAndSettle();
+      expect(find.text('Build mode'), findsOneWidget);
+      expect(find.text('Platform'), findsOneWidget);
+    });
+
+    testWidgets('copying puts every line on the clipboard', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final copied = mockClipboard(tester);
+      final logger = DevtoolsLogger(
+        config: const LogsConfig(extraReportInfo: <String, String>{'Flavor': 'staging'}),
+      );
+      await tester.pumpWidget(host(logger));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_logs_build_info')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_logs_build_info_copy')));
+      await tester.pumpAndSettle();
+      expect(copied.single, contains('Flavor: staging'));
+      expect(copied.single, contains('Build mode:'));
+    });
+
     testWidgets('a message clipped by wrapping can still be opened', (tester) async {
       // 123 characters, no newlines: under every threshold the old heuristic
       // guessed with, yet it wraps past three lines on a phone and gets cut.
@@ -544,8 +602,10 @@ void main() {
       )..layout(maxWidth: box.size.width);
       expect(painter.didExceedMaxLines, isTrue, reason: 'the fixture must actually be clipped');
 
+      // The device info panel has a chevron too, so look inside this tile only.
+      final tile = find.byKey(ValueKey<int>(logger.entries.single.id));
       expect(
-        find.byIcon(Icons.expand_more),
+        find.descendant(of: tile, matching: find.byIcon(Icons.expand_more)),
         findsOneWidget,
         reason: 'clipped text needs a visible way to open it',
       );
@@ -608,6 +668,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await realIo(tester);
       expect(find.textContaining('stored line'), findsOneWidget);
+    });
+  });
+
+  group('device & app info', () {
+    test('merges what the toolkit can detect with what the host supplied', () {
+      final logger = DevtoolsLogger(
+        config: const LogsConfig(
+          extraReportInfo: <String, String>{'App version': '1.4.2 (87)', 'User': 'qa-12'},
+        ),
+      );
+      final info = logger.buildInfo;
+      expect(info['Build mode'], isNotNull, reason: 'detected by the toolkit');
+      expect(info['Platform'], isNotNull);
+      expect(info['App version'], '1.4.2 (87)', reason: 'only the host knows this');
+      expect(info['User'], 'qa-12');
+    });
+
+    test('the host wins where both name the same thing', () {
+      final logger = DevtoolsLogger(
+        config: const LogsConfig(extraReportInfo: <String, String>{'Platform': 'kiosk'}),
+      );
+      expect(logger.buildInfo['Platform'], 'kiosk');
+    });
+
+    test('the report is built from the same map, so the two cannot drift', () {
+      final logger = DevtoolsLogger(
+        config: const LogsConfig(extraReportInfo: <String, String>{'Flavor': 'staging'}),
+      );
+      expect(logger.buildReport(), contains('Flavor: staging'));
+      expect(logger.buildInfo['Flavor'], 'staging');
     });
   });
 }

@@ -233,11 +233,24 @@ class DevtoolsLogger extends ChangeNotifier {
 
   // --- Report -------------------------------------------------------------
 
+  /// What is known about the device and the build, newest facts last.
+  ///
+  /// The toolkit detects what it can without a dependency (build mode,
+  /// platform, OS and Dart version, locale); everything only the app knows —
+  /// its version, flavor, environment, the signed-in tester — arrives through
+  /// `LogsConfig.extraReportInfo` and overrides a detected value of the same
+  /// name. The Logs page shows this and [buildReport] embeds it, so what is on
+  /// screen and what is pasted into a ticket cannot drift apart.
+  Map<String, String> get buildInfo => <String, String>{
+    ...LogReport.deviceInfo(),
+    ..._config.extraReportInfo,
+  };
+
   /// A shareable plain-text report: device / app info, the latest [maxLogs]
   /// log entries and the latest [maxNetwork] requests.
   String buildReport({int maxLogs = 200, int maxNetwork = 20}) => LogReport.build(
     now: DateTime.now(),
-    info: <String, String>{...LogReport.deviceInfo(), ..._config.extraReportInfo},
+    info: buildInfo,
     logs: _buffer.toList(),
     network: networkProvider?.call() ?? const <NetworkEntry>[],
     maxLogs: maxLogs,
