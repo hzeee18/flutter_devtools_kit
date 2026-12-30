@@ -16,10 +16,11 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# Launch configs are personal; settings.json is shared, because it carries the
-# formatter width that CI also enforces.
-.vscode/*
-!.vscode/settings.json
+# Editor state is personal, anywhere in the tree. The one exception is the
+# root settings.json: it carries the formatter width that CI also enforces.
+# (A pattern with a slash is anchored to this file's directory, hence **/.)
+**/.vscode/*
+!/.vscode/settings.json
 
 # Flutter/Dart/Pub related
 # Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
