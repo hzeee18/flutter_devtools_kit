@@ -7,6 +7,24 @@ class XrayNaming {
   static const String defaultTemplate = '{screen}_{widget}_{label}';
   static const int maxLabelLength = 24;
 
+  /// Placeholders understood by [buildId], at runtime (Xray page, `XrayConfig`)
+  /// and in the CLI (`--template`): both call [buildId].
+  static const List<String> placeholders = <String>[
+    '{screen}',
+    '{file}',
+    '{widget}',
+    '{label}',
+    '{index}',
+  ];
+
+  static final RegExp _braced = RegExp(r'\{[^{}]*\}');
+
+  /// `{...}` groups in [template] that [buildId] does not substitute (typos).
+  static List<String> unknownPlaceholders(String template) => <String>[
+    for (final m in _braced.allMatches(template))
+      if (!placeholders.contains(m[0])) m[0]!,
+  ];
+
   static final RegExp _acronym = RegExp(r'([A-Z]+)([A-Z][a-z])');
   static final RegExp _camel = RegExp(r'([a-z0-9])([A-Z])');
   static final RegExp _nonAlnum = RegExp(r'[^a-z0-9]+');
@@ -38,6 +56,44 @@ class XrayNaming {
     if (v.length > 5 && v.endsWith('State')) v = v.substring(0, v.length - 5);
     final snake = toSnakeCase(v);
     return snake.isEmpty ? 'screen' : snake;
+  }
+
+  static final RegExp _numericSegment = RegExp(r'^\d+$');
+  static final RegExp _hexSegment = RegExp(r'^[0-9a-fA-F-]{8,}$');
+  static const List<String> _screenSuffixes = <String>['Page', 'Screen', 'View', 'Route'];
+
+  /// Screen segment from a route name / location, the most reliable source.
+  ///
+  /// `/shop/phones/item/42?color=red` -> `shop_phones_item`, `/` -> `home`.
+  /// Query, fragment, `:param` templates and id-like segments (numbers, uuids)
+  /// are dropped. Returns null when nothing usable is left (caller falls back).
+  static String? screenFromRoute(String? name) {
+    if (name == null) return null;
+    var v = name.trim();
+    if (v.isEmpty) return null;
+    final cut = v.indexOf(RegExp(r'[?#]'));
+    if (cut != -1) v = v.substring(0, cut);
+    if (v == '/' || v.isEmpty) return 'home';
+    final parts = v
+        .split('/')
+        .where((p) => p.isNotEmpty && !p.startsWith(':') && !p.startsWith('{'))
+        .where(
+          (p) =>
+              !_numericSegment.hasMatch(p) &&
+              !(_hexSegment.hasMatch(p) && p.contains(RegExp(r'\d'))),
+        )
+        .toList();
+    if (parts.isEmpty) return null;
+    final snake = toSnakeCase(parts.join('_'));
+    return snake.isEmpty ? null : snake;
+  }
+
+  /// True for widget class names that read like a screen: `LoginPage`,
+  /// `_CheckoutScreen`, `ProfileView`, `HomeRoute`. (Framework look-alikes such
+  /// as `ListView` are rejected by the scanner's blocklist.)
+  static bool looksLikeScreen(String type) {
+    final bare = type.replaceFirst(RegExp(r'^_+'), '');
+    return _screenSuffixes.any((s) => bare.length > s.length && bare.endsWith(s));
   }
 
   /// Sanitized, length-capped label segment.

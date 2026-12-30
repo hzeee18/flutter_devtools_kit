@@ -1,3 +1,5 @@
+import 'xray_selection_matcher.dart';
+
 /// How the generator injects identifiers.
 enum XrayGenerationMode {
   /// Wrap with `Semantics(identifier: '...', child: ...)`.
@@ -23,7 +25,18 @@ class XrayParsedCall {
     required this.immediateConst,
     required this.enclosingConsts,
     this.label,
+    this.locations = const <(int, int)>[],
+    this.inParameterDefault = false,
   });
+
+  /// (line, column) positions Flutter may report as this call's creation
+  /// location: the type name, the constructor name after a `.`, a leading
+  /// `const`.
+  final List<(int, int)> locations;
+
+  /// True when the call sits (through its outermost `const`) in a parameter
+  /// default value, where wrapping it would break the declaration.
+  final bool inParameterDefault;
 
   final String widgetType;
   final String screen;
@@ -87,7 +100,11 @@ class XraySummary {
     required this.dryRun,
     required this.mode,
     required this.reports,
+    this.selection,
   });
+
+  /// Per-entry outcomes when run with `--selection`; null otherwise.
+  final XraySelectionReport? selection;
 
   final String targetPath;
   final bool dryRun;

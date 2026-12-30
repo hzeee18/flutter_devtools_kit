@@ -8,7 +8,10 @@ class XrayCatalog {
     // Buttons
     'ElevatedButton', 'TextButton', 'OutlinedButton', 'FilledButton',
     'IconButton', 'FloatingActionButton', 'CupertinoButton', 'SegmentedButton',
-    'PopupMenuButton', 'BackButton', 'CloseButton',
+    'PopupMenuButton', 'BackButton', 'CloseButton', 'MenuItemButton', 'SubmenuButton',
+    'SnackBarAction', 'SimpleDialogOption',
+    // Menu entries
+    'PopupMenuItem', 'CheckedPopupMenuItem', 'DropdownMenuItem',
     // Inputs
     'TextField', 'TextFormField', 'CupertinoTextField', 'DropdownButton',
     'DropdownButtonFormField', 'DropdownMenu', 'Switch', 'CupertinoSwitch',
@@ -34,6 +37,12 @@ class XrayCatalog {
     'CupertinoButton',
     'SegmentedButton',
     'PopupMenuButton',
+    'MenuItemButton',
+    'SubmenuButton',
+    'SnackBarAction',
+    'SimpleDialogOption',
+    'PopupMenuItem',
+    'CheckedPopupMenuItem',
     'BackButton',
     'CloseButton',
     'TextField',

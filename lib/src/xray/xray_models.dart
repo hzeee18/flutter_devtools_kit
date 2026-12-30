@@ -1,9 +1,16 @@
 import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Element, ScrollableState;
+
+import 'core/xray_selection.dart';
 
 /// How a widget is identified.
 enum XrayIdType { semantics, valueKey, both, missing }
+
+/// Which surface of the app a widget lives on. Dialogs, sheets, menus, drawers,
+/// snackbars... are built in other overlay entries than the page.
+enum XrayLayer { dialog, bottomSheet, menu, drawer, snackbar, banner, tooltip, page }
 
 /// Inventory filter.
 enum XrayFilter { all, hasId, missingId }
@@ -21,6 +28,23 @@ class XrayNode {
     this.semanticsId,
     this.keyId,
     this.label,
+    this.onScreen = true,
+    this.visibleBounds,
+    this.index = 1,
+    this.sourceFile,
+    this.sourceLine,
+    this.sourceColumn,
+    this.layer = XrayLayer.page,
+    this.covered = false,
+    this.customId,
+    this.element,
+    this.scrollable,
+    this.revealOffset,
+    this.anchorType,
+    this.a11yLabel,
+    this.locateOnly = false,
+    this.partlyCovered = false,
+    this.frameworkInternal = false,
   });
 
   final String uid;
@@ -43,6 +67,121 @@ class XrayNode {
   final Rect bounds;
   final int depth;
 
+  /// False for widgets that are built but not visible: scrolled out of view,
+  /// clipped away by a scroll viewport, or hidden under a bar / the status bar.
+  final bool onScreen;
+
+  /// The part of [bounds] that is really visible (every enclosing clip, the app
+  /// bars and the system bars applied). Null when [onScreen] is false.
+  final Rect? visibleBounds;
+
+  /// 1-based position among widgets of the same type on the same screen.
+  final int index;
+
+  /// Where the widget was created in source (`file:///...`), when the build
+  /// tracks widget creation (debug, `--track-widget-creation`); else null.
+  final String? sourceFile;
+  final int? sourceLine;
+  final int? sourceColumn;
+
+  /// Surface the widget is on (page, dialog, bottom sheet, menu, ...).
+  final XrayLayer layer;
+
+  /// True when a modal barrier (dialog, sheet, menu, open drawer) covers the
+  /// widget: it is still built but cannot be tapped.
+  final bool covered;
+
+  /// Id typed by hand on the device. Wins over [suggestedId]; ignored when the
+  /// widget already has a real identifier.
+  final String? customId;
+
+  /// The live element, weakly held (never keeps a dead page alive). Used to
+  /// re-resolve the bounds when locating; null when not tracked.
+  final WeakReference<Element>? element;
+
+  /// Nearest scrollable at scan time (weak) and the scroll offset that centres
+  /// this widget in it. Lets Xray scroll back to a widget a lazy list has since
+  /// destroyed. Null outside scrollables.
+  final WeakReference<ScrollableState>? scrollable;
+  final double? revealOffset;
+
+  /// When the widget itself is framework-built, the source location above points
+  /// at a widget the app wrote that stands for it (the `Icon` inside a
+  /// `BottomNavigationBarItem`, the `Tooltip` behind a bubble). This is that
+  /// widget's type; the export and the CLI use it instead of [widgetType].
+  final String? anchorType;
+
+  /// Accessibility label / value from Flutter's own semantics, an alternative
+  /// locator (Appium, Maestro, Patrol) for widgets that cannot take an id.
+  final String? a11yLabel;
+
+  /// Listed so it can be found on screen, but nothing in app source maps to it
+  /// (an ambiguous tooltip bubble): it cannot be injected.
+  final bool locateOnly;
+
+  /// Some of the widget is under another widget (hit-test sampling).
+  final bool partlyCovered;
+
+  /// Built entirely by the framework (date-picker cell, time dial): no app
+  /// source exists, so no id can be injected.
+  final bool frameworkInternal;
+
+  /// True when an id can be injected into app source for this widget.
+  bool get injectable => !locateOnly && !frameworkInternal;
+
+  /// Whether the accessibility label is the way to target this widget.
+  bool get usesA11yLocator => !hasId && !injectable && (a11yLabel?.isNotEmpty ?? false);
+
+  /// Whether the user can give this widget a custom id (it has no real one).
+  bool get canRename => !hasId;
+
+  /// Whether [primaryId] is a hand-typed id.
+  bool get isCustom => !hasId && customId != null;
+
+  /// Same node with [id] as its custom id (null clears it).
+  XrayNode withCustomId(String? id) => XrayNode(
+    uid: uid,
+    widgetType: widgetType,
+    screenName: screenName,
+    suggestedId: suggestedId,
+    bounds: bounds,
+    depth: depth,
+    semanticsId: semanticsId,
+    keyId: keyId,
+    label: label,
+    onScreen: onScreen,
+    visibleBounds: visibleBounds,
+    index: index,
+    sourceFile: sourceFile,
+    sourceLine: sourceLine,
+    sourceColumn: sourceColumn,
+    layer: layer,
+    covered: covered,
+    customId: id,
+    element: element,
+    scrollable: scrollable,
+    revealOffset: revealOffset,
+    anchorType: anchorType,
+    a11yLabel: a11yLabel,
+    locateOnly: locateOnly,
+    partlyCovered: partlyCovered,
+    frameworkInternal: frameworkInternal,
+  );
+
+  bool get hasSource => sourceFile != null && sourceLine != null && sourceColumn != null;
+
+  /// Snapshot used by "select for generation" / export.
+  XrayPick toPick() => XrayPick(
+    id: primaryId,
+    widgetType: anchorType ?? widgetType,
+    screen: screenName,
+    label: label,
+    file: sourceFile,
+    line: sourceLine,
+    column: sourceColumn,
+    index: index,
+  );
+
   bool get hasSemantics => semanticsId != null && semanticsId!.trim().isNotEmpty;
   bool get hasKey => keyId != null && keyId!.trim().isNotEmpty;
   bool get hasId => hasSemantics || hasKey;
@@ -58,14 +197,15 @@ class XrayNode {
   String get primaryId {
     if (hasSemantics) return semanticsId!.trim();
     if (hasKey) return keyId!.trim();
-    return suggestedId;
+    return customId ?? suggestedId;
   }
 
   String get badgePrefix => switch (idType) {
     XrayIdType.both => 'SEM+KEY',
     XrayIdType.semantics => 'SEM',
     XrayIdType.valueKey => 'KEY',
-    XrayIdType.missing => 'MISSING',
+    // No id is possible but Flutter's accessibility label can target it.
+    XrayIdType.missing => usesA11yLocator ? 'A11Y' : 'MISSING',
   };
 }
 
@@ -82,13 +222,21 @@ class XrayScanResult {
   final List<XrayNode> nodes;
 
   int get total => nodes.length;
+
+  /// Nodes behind an open dialog / sheet / menu: built, not tappable.
+  int get coveredCount => nodes.where((n) => n.covered).length;
+
+  /// Nodes inside the viewport: exactly what the badge overlay draws.
+  List<XrayNode> get onScreenNodes => nodes.where((n) => n.onScreen && !n.covered).toList();
+  int get offScreenCount => nodes.where((n) => !n.onScreen).length;
   int get hasIdCount => nodes.where((n) => n.hasId).length;
   int get missingCount => nodes.where((n) => !n.hasId).length;
 
-  /// Nodes matching [filter] and [query] (id / type / label / screen).
+  /// Nodes matching [filter] and [query] (id / type / label / screen), top
+  /// surface first (dialog, sheet, menu, ... page), covered widgets last.
   List<XrayNode> filtered(XrayFilter filter, String query) {
     final q = query.trim().toLowerCase();
-    return nodes.where((n) {
+    final out = nodes.where((n) {
       switch (filter) {
         case XrayFilter.all:
           break;
@@ -103,5 +251,13 @@ class XrayScanResult {
           n.screenName.toLowerCase().contains(q) ||
           (n.label?.toLowerCase().contains(q) ?? false);
     }).toList();
+    // Stable: DFS order is kept inside a group.
+    int rank(XrayNode n) => n.covered ? XrayLayer.values.length : n.layer.index;
+    final indexed = <(int, XrayNode)>[for (var i = 0; i < out.length; i++) (i, out[i])];
+    indexed.sort((a, b) {
+      final c = rank(a.$2).compareTo(rank(b.$2));
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+    return <XrayNode>[for (final e in indexed) e.$2];
   }
 }

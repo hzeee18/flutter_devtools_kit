@@ -57,6 +57,59 @@ class XrayTransformer {
     final reserved = XraySourceParser.existingIds(source);
     final ids = _avoid(XrayNaming.resolveCollisions(candidates), reserved);
 
+    return _inject(
+      source: source,
+      filePath: filePath,
+      mode: mode,
+      missing: missing,
+      ids: ids,
+      skipped: skipped,
+    );
+  }
+
+  /// Selection mode: injects exactly [calls] (already matched to picked
+  /// widgets) with [baseIds], ignoring the widget catalog. Ids are kept unique
+  /// within the file and against ids already in it.
+  static XrayFileReport transformSelected({
+    required String source,
+    required String filePath,
+    required List<XrayParsedCall> calls,
+    required List<String> baseIds,
+    XrayGenerationMode mode = XrayGenerationMode.semantics,
+  }) {
+    assert(calls.length == baseIds.length);
+    if (calls.isEmpty) {
+      return XrayFileReport(
+        filePath: filePath,
+        edits: const <XrayPlannedEdit>[],
+        existingSkipped: 0,
+        originalSource: source,
+        updatedSource: source,
+      );
+    }
+    final reserved = XraySourceParser.existingIds(source);
+    final clean = <String>[
+      for (final id in baseIds) id.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]+'), '_'),
+    ];
+    final ids = _avoid(XrayNaming.resolveCollisions(clean), reserved);
+    return _inject(
+      source: source,
+      filePath: filePath,
+      mode: mode,
+      missing: calls,
+      ids: ids,
+      skipped: 0,
+    );
+  }
+
+  static XrayFileReport _inject({
+    required String source,
+    required String filePath,
+    required XrayGenerationMode mode,
+    required List<XrayParsedCall> missing,
+    required List<String> ids,
+    required int skipped,
+  }) {
     final edits = <XrayPlannedEdit>[];
     final patches = <_Patch>[];
     final strippedAt = <int>{};

@@ -26,6 +26,7 @@ class XraySourceParser {
     required String filePath,
     Set<String> customTargets = const <String>{},
     bool includeAll = false,
+    Set<String>? onlyTypes,
   }) {
     final tokens = XrayTokenizer.tokenize(source);
     if (tokens.isEmpty) return const <XrayParsedCall>[];
@@ -48,7 +49,12 @@ class XraySourceParser {
       final header = matchHeader(tokens, i);
       if (header == null) continue;
       final type = XrayCatalog.normalize(header.rawType);
-      if (!XrayCatalog.isTarget(type, custom: customTargets, includeAll: includeAll)) continue;
+      // Selection mode: exactly the picked widget types, whatever they are.
+      if (onlyTypes != null) {
+        if (!onlyTypes.contains(type)) continue;
+      } else if (!XrayCatalog.isTarget(type, custom: customTargets, includeAll: includeAll)) {
+        continue;
+      }
 
       final open = header.openParen;
       final close = matchClose(tokens, open);
@@ -72,6 +78,14 @@ class XraySourceParser {
       final hasKey = hasNamedArg(tokens, open, close, 'key');
       final inIdentified = identifiedChildren.contains(t.start);
       final lc = _lineCol(lineStarts, t.start);
+      final locations = <(int, int)>[lc];
+      for (var k = i + 1; k < open; k++) {
+        if (tokens[k].lexeme == '.' && k + 1 < open && tokens[k + 1].isIdent) {
+          locations.add(_lineCol(lineStarts, tokens[k + 1].start));
+          break;
+        }
+      }
+      if (immediate != null) locations.add(_lineCol(lineStarts, immediate));
 
       out.add(
         XrayParsedCall(
@@ -87,7 +101,12 @@ class XraySourceParser {
           skipForConst: _inConstDeclaration(tokens, i, immediate != null),
           immediateConst: immediate,
           enclosingConsts: enclosing,
-          label: _label(tokens, open, close, type),
+          label: onlyTypes != null && type == 'Text'
+              ? _textLabel(tokens, open, close)
+              : _label(tokens, open, close, type),
+          locations: locations,
+          inParameterDefault:
+              onlyTypes != null && _inParameterDefault(tokens, i, immediate, consts, close),
         ),
       );
     }
@@ -293,6 +312,65 @@ class XraySourceParser {
 
   static bool hasNamedArg(List<XrayToken> t, int open, int close, String name) =>
       namedArgValue(t, open, close, name) != null;
+
+  /// The first positional string of `Text('...')` (selection mode only).
+  static String? _textLabel(List<XrayToken> t, int open, int close) {
+    if (open + 1 < close && t[open + 1].kind == XrayTokenKind.string) {
+      final s = XrayTokenizer.unquoteRaw(t[open + 1].lexeme);
+      if (s.isNotEmpty) return s;
+    }
+    return null;
+  }
+
+  /// True when the call, or the outermost `const` around it, is the value of a
+  /// parameter default (`{this.title = const Text('x')}`).
+  static bool _inParameterDefault(
+    List<XrayToken> t,
+    int index,
+    int? immediate,
+    List<({int constOffset, int start, int end})> consts,
+    int close,
+  ) {
+    final starts = <int>[t[index].start, ?immediate];
+    for (final c in consts) {
+      if (t[index].start >= c.start && t[close].end <= c.end) starts.add(c.start);
+    }
+    for (final from in starts) {
+      var j = index;
+      while (j > 0 && t[j].start > from) {
+        j--;
+      }
+      if (j == 0 || t[j - 1].lexeme != '=') continue;
+      if (_isParameterContext(t, j - 2)) return true;
+    }
+    return false;
+  }
+
+  /// Walking back from [k]: is the nearest unmatched opener a parameter list
+  /// (`[` optional positionals, `{` after `(` or `,`)?
+  static bool _isParameterContext(List<XrayToken> t, int k) {
+    var depth = 0;
+    for (; k >= 0; k--) {
+      final lex = t[k].lexeme;
+      if (lex == ')' || lex == ']' || lex == '}') {
+        depth++;
+      } else if (lex == '(' || lex == '[' || lex == '{') {
+        if (depth > 0) {
+          depth--;
+          continue;
+        }
+        if (lex == '[') return true;
+        if (lex == '{') {
+          final before = k > 0 ? t[k - 1].lexeme : '';
+          return before == '(' || before == ',';
+        }
+        return false;
+      } else if (depth == 0 && lex == ';') {
+        return false;
+      }
+    }
+    return false;
+  }
 
   // ---- labels --------------------------------------------------------------
 

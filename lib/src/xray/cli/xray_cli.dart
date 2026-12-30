@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import '../core/xray_naming.dart';
+import '../core/xray_selection.dart';
 import 'xray_cli_models.dart';
 import 'xray_file_scanner.dart';
+import 'xray_selection_matcher.dart';
 import 'xray_transformer.dart';
 
 /// Command line runner behind `dart run flutter_devtools_kit:xray_generate`.
@@ -32,6 +34,24 @@ class XrayCli {
       e.writeln('Error: ${ex.message} (${parsed.path})');
       return 1;
     }
+    XraySelectionDocument? selection;
+    if (parsed.selectionPath != null) {
+      try {
+        selection = XraySelectionDocument.parse(File(parsed.selectionPath!).readAsStringSync());
+      } on FileSystemException catch (ex) {
+        e.writeln('Error: cannot read selection file: ${ex.message} (${parsed.selectionPath})');
+        return 1;
+      } on FormatException catch (ex) {
+        e.writeln('Error: invalid selection file ${parsed.selectionPath}: ${ex.message}');
+        return 1;
+      }
+      if (parsed.widgets.isNotEmpty || parsed.allWidgets) {
+        o.writeln(
+          'Note: --widgets / --all-widgets are ignored with --selection '
+          '(only the selected widgets are changed).',
+        );
+      }
+    }
     final summary = generate(
       files: files,
       targetPath: parsed.path,
@@ -40,6 +60,7 @@ class XrayCli {
       customTargets: parsed.widgets,
       includeAll: parsed.allWidgets,
       template: parsed.template,
+      selection: selection,
     );
     _report(o, summary);
     return 0;
@@ -54,7 +75,17 @@ class XrayCli {
     Set<String> customTargets = const <String>{},
     bool includeAll = false,
     String template = XrayNaming.defaultTemplate,
+    XraySelectionDocument? selection,
   }) {
+    if (selection != null) {
+      return _generateFromSelection(
+        files: files,
+        targetPath: targetPath,
+        dryRun: dryRun,
+        mode: mode,
+        selection: selection,
+      );
+    }
     final reports = <XrayFileReport>[];
     for (final f in files) {
       final report = XrayTransformer.transform(
@@ -71,6 +102,42 @@ class XrayCli {
     return XraySummary(targetPath: targetPath, dryRun: dryRun, mode: mode, reports: reports);
   }
 
+  /// `--selection`: only the picked widgets, `defaultTargets` ignored.
+  static XraySummary _generateFromSelection({
+    required List<File> files,
+    required String targetPath,
+    required bool dryRun,
+    required XrayGenerationMode mode,
+    required XraySelectionDocument selection,
+  }) {
+    final sources = <XraySourceFile, File>{
+      for (final f in files)
+        XraySourceFile(
+          path: f.path,
+          absolutePath: f.absolute.path.replaceAll(r'\', '/'),
+          source: f.readAsStringSync(),
+        ): f,
+    };
+    final result = XraySelectionMatcher.apply(
+      files: sources.keys.toList(),
+      entries: selection.entries,
+      mode: mode,
+    );
+    if (!dryRun) {
+      final byPath = <String, File>{for (final e in sources.entries) e.key.path: e.value};
+      for (final r in result.fileReports) {
+        if (r.wasModified) byPath[r.filePath]!.writeAsStringSync(r.updatedSource);
+      }
+    }
+    return XraySummary(
+      targetPath: targetPath,
+      dryRun: dryRun,
+      mode: mode,
+      reports: result.fileReports,
+      selection: result,
+    );
+  }
+
   static _Args _parse(List<String> args) {
     var path = 'lib';
     var dry = false;
@@ -78,6 +145,7 @@ class XrayCli {
     var all = false;
     var mode = XrayGenerationMode.semantics;
     var template = XrayNaming.defaultTemplate;
+    String? selection;
     final widgets = <String>{};
 
     String? value(int i, String long) {
@@ -117,6 +185,11 @@ class XrayCli {
         if (v == null || v.isEmpty) return const _Args.error('Missing value for --widgets.');
         widgets.addAll(v.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty));
         if (!a.contains('=')) i++;
+      } else if (takesValue('--selection', '-s')) {
+        final v = value(i, '--selection');
+        if (v == null || v.isEmpty) return const _Args.error('Missing value for --selection.');
+        selection = v;
+        if (!a.contains('=')) i++;
       } else if (takesValue('--template', '-t')) {
         final v = value(i, '--template');
         if (v == null || v.isEmpty) return const _Args.error('Missing value for --template.');
@@ -126,7 +199,7 @@ class XrayCli {
         return _Args.error("Unknown option '$a'.");
       }
     }
-    return _Args(path, dry, help, all, mode, template, widgets);
+    return _Args(path, dry, help, all, mode, template, widgets, selection);
   }
 
   static void _usage(StringSink s) => s
@@ -139,7 +212,9 @@ class XrayCli {
     ..writeln('  -n, --dry-run           Print the plan, write nothing')
     ..writeln('  -w, --widgets <a,b>     Extra widget class names to target')
     ..writeln('  -a, --all-widgets       Target every non-layout widget')
-    ..writeln('  -t, --template <tpl>    {screen}_{widget}_{label} (default)')
+    ..writeln('  -s, --selection <json>  Only the widgets picked on the device (Xray export);')
+    ..writeln('                          ignores the widget catalog, --widgets, --all-widgets')
+    ..writeln('  -t, --template <tpl>    {screen}_{widget}_{label} (default); also {file} {index}')
     ..writeln('  -h, --help              Show this help');
 
   static void _report(StringSink o, XraySummary s) {
@@ -153,12 +228,46 @@ class XrayCli {
         );
       }
     }
+    final sel = s.selection;
+    if (sel != null) {
+      _reportSelection(o, s, sel);
+      return;
+    }
     o
       ..writeln('Files scanned: ${s.filesScanned}')
       ..writeln('Files ${s.dryRun ? 'to modify' : 'modified'}: ${s.filesModified}')
       ..writeln('Identifiers ${s.dryRun ? 'planned' : 'generated'}: ${s.generated}')
       ..writeln('Already identified (skipped): ${s.skipped}');
   }
+}
+
+void _reportSelection(StringSink o, XraySummary s, XraySelectionReport sel) {
+  String where(XrayEntryOutcome x) =>
+      x.filePath == null ? '' : '${x.filePath}:${x.line}:${x.column}  ';
+  o.writeln();
+  for (final x in sel.outcomes) {
+    final tag = switch (x.status) {
+      XrayMatchStatus.injected => s.dryRun ? 'WOULD INJECT' : 'INJECTED',
+      XrayMatchStatus.alreadyIdentified => 'ALREADY HAS ID',
+      XrayMatchStatus.notFound => 'NOT FOUND',
+      XrayMatchStatus.ambiguous => 'AMBIGUOUS',
+      XrayMatchStatus.skippedUnsafe => 'SKIPPED (UNSAFE)',
+    };
+    final id = x.generatedId ?? x.entry.id;
+    o.writeln(
+      '  [$tag] $id  (${x.entry.widgetType}${x.entry.label == null ? '' : " '${x.entry.label}'"}, screen ${x.entry.screen})',
+    );
+    o.writeln('      ${where(x)}${x.reason}');
+  }
+  o
+    ..writeln()
+    ..writeln('Selection: ${sel.outcomes.length} entries')
+    ..writeln('  ${s.dryRun ? 'Would inject' : 'Injected'}: ${sel.injected}')
+    ..writeln('  Already had an id (skipped): ${sel.alreadyIdentified}')
+    ..writeln('  Not found: ${sel.notFound}')
+    ..writeln('  Ambiguous (skipped): ${sel.ambiguous}')
+    ..writeln('  Skipped (unsafe): ${sel.skippedUnsafe}')
+    ..writeln('Files ${s.dryRun ? 'to modify' : 'modified'}: ${s.filesModified}');
 }
 
 class _Args {
@@ -170,6 +279,7 @@ class _Args {
     this.mode,
     this.template,
     this.widgets,
+    this.selectionPath,
   ) : error = null;
   const _Args.error(this.error)
     : path = 'lib',
@@ -178,7 +288,8 @@ class _Args {
       allWidgets = false,
       mode = XrayGenerationMode.semantics,
       template = XrayNaming.defaultTemplate,
-      widgets = const <String>{};
+      widgets = const <String>{},
+      selectionPath = null;
 
   final String path;
   final bool dryRun;
@@ -187,5 +298,6 @@ class _Args {
   final XrayGenerationMode mode;
   final String template;
   final Set<String> widgets;
+  final String? selectionPath;
   final String? error;
 }

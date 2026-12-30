@@ -130,7 +130,15 @@ class XrayTokenizer {
   static bool _isIdentPart(int c) => _isIdentStart(c) || (c >= 48 && c <= 57);
 
   /// Text of a string literal without quotes; `$x` / `${x}` replaced by space.
-  static String unquote(String literal) {
+  static String unquote(String literal) => _strip(literal)
+      .replaceAll(RegExp(r'\$\{[^}]*\}'), ' ')
+      .replaceAll(RegExp(r'\$[a-zA-Z_][a-zA-Z0-9_]*'), ' ')
+      .trim();
+
+  /// Like [unquote] but keeps `$x` / `${x}` interpolations as written.
+  static String unquoteRaw(String literal) => _strip(literal).trim();
+
+  static String _strip(String literal) {
     var raw = literal;
     if (raw.startsWith('r') || raw.startsWith('R')) raw = raw.substring(1);
     for (final q in const ["'''", '"""', "'", '"']) {
@@ -139,9 +147,6 @@ class XrayTokenizer {
         break;
       }
     }
-    return raw
-        .replaceAll(RegExp(r'\$\{[^}]*\}'), ' ')
-        .replaceAll(RegExp(r'\$[a-zA-Z_][a-zA-Z0-9_]*'), ' ')
-        .trim();
+    return raw;
   }
 }

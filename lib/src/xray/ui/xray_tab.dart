@@ -1,17 +1,33 @@
-import 'package:flutter/material.dart';
+import 'dart:io' show File;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+
+import '../../core/devtools_config.dart' show DevtoolsShareHandler;
 import '../../core/devtools_strings.dart';
 import '../../core/devtools_theme.dart';
 import '../../core/ui/ui.dart';
 import '../xray_controller.dart';
 import '../xray_models.dart';
 import 'xray_colors.dart';
+import 'xray_editors.dart';
+import 'xray_layer_labels.dart';
 
-/// Xray tool screen: badge toggle, counters, filter, search, inventory.
+/// Saves the exported selection JSON next to the log files; null on failure.
+typedef XraySelectionSaver = Future<File?> Function(String json);
+
+/// Xray tool screen: badge toggle, counters, filter, search, inventory, and the
+/// "select for generation" flow (checkbox per row, export bar).
 class XrayTab extends StatefulWidget {
-  const XrayTab({super.key, required this.controller});
+  const XrayTab({super.key, required this.controller, this.onShare, this.saveSelection});
 
   final XrayController controller;
+
+  /// `DevtoolsConfig.onShare`; the Share action is hidden when null.
+  final DevtoolsShareHandler? onShare;
+
+  /// Writes the export to a file; the Save action is hidden when null.
+  final XraySelectionSaver? saveSelection;
 
   @override
   State<XrayTab> createState() => _XrayTabState();
@@ -35,7 +51,6 @@ class _XrayTabState extends State<XrayTab> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        final result = c.result;
         final nodes = c.visibleNodes;
         return Column(
           children: [
@@ -46,34 +61,42 @@ class _XrayTabState extends State<XrayTab> {
               title: s.xrayShowBadges,
               subtitle: s.xrayShowBadgesHint,
             ),
+            DevtoolsSwitchRow(
+              key: const ValueKey<String>('devtools_xray_all_widgets_switch'),
+              value: c.showAllWidgets,
+              onChanged: c.setShowAllWidgets,
+              title: s.xrayShowAllWidgets,
+              subtitle: s.xrayShowAllWidgetsHint,
+            ),
             const DevtoolsDivider(),
+            _NamingRow(controller: c),
+            const DevtoolsDivider(),
+            if (c.pickCount > 0) ...[
+              _SelectionBar(
+                controller: c,
+                onShare: widget.onShare,
+                saveSelection: widget.saveSelection,
+              ),
+              const DevtoolsDivider(),
+            ],
             DevtoolsToolbar(
               children: [
                 Row(
                   children: [
-                    _Stat(label: s.xrayTotal, value: result.total, color: t.textSecondary),
-                    _Stat(
-                      label: s.xrayHasId,
-                      value: result.hasIdCount,
-                      color: XrayColors.of(t, XrayIdType.semantics),
+                    Expanded(
+                      child: DevtoolsSearchField(
+                        key: const ValueKey<String>('devtools_xray_search'),
+                        hint: s.xraySearchHint,
+                        onChanged: c.setQuery,
+                      ),
                     ),
-                    _Stat(
-                      label: s.xrayMissingId,
-                      value: result.missingCount,
-                      color: XrayColors.of(t, XrayIdType.missing),
-                    ),
-                    const Spacer(),
+                    SizedBox(width: t.spacing.xs),
                     DevtoolsIconButton(
                       tooltip: s.xrayRescan,
                       icon: Icons.refresh,
                       onPressed: c.rescan,
                     ),
                   ],
-                ),
-                DevtoolsSearchField(
-                  key: const ValueKey<String>('devtools_xray_search'),
-                  hint: s.xraySearchHint,
-                  onChanged: c.setQuery,
                 ),
                 Row(
                   children: [
@@ -100,11 +123,7 @@ class _XrayTabState extends State<XrayTab> {
                       message: s.xrayEmpty,
                       icon: Icons.center_focus_strong_outlined,
                     )
-                  : ListView.separated(
-                      itemCount: nodes.length,
-                      separatorBuilder: (_, _) => const DevtoolsDivider(),
-                      itemBuilder: (context, i) => _NodeTile(node: nodes[i], controller: c),
-                    ),
+                  : _Inventory(nodes: nodes, controller: c),
             ),
           ],
         );
@@ -113,28 +132,73 @@ class _XrayTabState extends State<XrayTab> {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.color});
+/// "Naming: {screen}_{widget}_{label}" with an edit action.
+class _NamingRow extends StatelessWidget {
+  const _NamingRow({required this.controller});
 
-  final String label;
-  final int value;
-  final Color color;
+  final XrayController controller;
 
   @override
   Widget build(BuildContext context) {
+    final s = DevtoolsStrings.of(context);
     final t = DevtoolsTheme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(right: t.spacing.lg),
+    return DevtoolsListRow(
+      key: const ValueKey<String>('devtools_xray_naming_row'),
+      onTap: () => showXrayNamingDialog(context, controller: controller),
+      trailing: DevtoolsIconButton(
+        key: const ValueKey<String>('devtools_xray_naming_edit'),
+        tooltip: s.xrayNamingTitle,
+        icon: Icons.edit_outlined,
+        onPressed: () => showXrayNamingDialog(context, controller: controller),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(s.xrayNaming, style: t.label.copyWith(color: t.textMuted)),
           Text(
-            '$value',
-            style: t.title.copyWith(color: color, fontWeight: FontWeight.w800, fontSize: 18),
+            controller.namingTemplate,
+            key: const ValueKey<String>('devtools_xray_naming_value'),
+            style: t.code.copyWith(fontSize: 13),
           ),
-          Text(label, style: t.label.copyWith(color: t.textMuted)),
         ],
       ),
+    );
+  }
+}
+
+/// The inventory list, with a header whenever the surface changes (page, dialog,
+/// sheet, menu, ... and "behind the open dialog").
+class _Inventory extends StatelessWidget {
+  const _Inventory({required this.nodes, required this.controller});
+
+  final List<XrayNode> nodes;
+  final XrayController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = DevtoolsStrings.of(context);
+    final t = DevtoolsTheme.of(context);
+    final grouped = nodes.any((n) => n.covered || n.layer != XrayLayer.page);
+    final rows = <Object>[];
+    String? last;
+    for (final n in nodes) {
+      final g = xrayGroupLabel(s, n);
+      if (grouped && g != last) rows.add(g);
+      last = g;
+      rows.add(n);
+    }
+    return ListView.separated(
+      itemCount: rows.length,
+      separatorBuilder: (_, _) => const DevtoolsDivider(),
+      itemBuilder: (context, i) {
+        final r = rows[i];
+        if (r is XrayNode) return _NodeTile(node: r, controller: controller);
+        return Padding(
+          key: ValueKey<String>('devtools_xray_group_$r'),
+          padding: EdgeInsets.symmetric(horizontal: t.spacing.md),
+          child: DevtoolsSectionHeader(title: r as String),
+        );
+      },
     );
   }
 }
@@ -164,31 +228,194 @@ class _NodeTile extends StatelessWidget {
     final s = DevtoolsStrings.of(context);
     final t = DevtoolsTheme.of(context);
     final color = XrayColors.of(t, node.idType);
-    final id = node.hasId ? node.primaryId : node.suggestedId;
+    final id = node.primaryId;
+    final picked = controller.isPicked(node);
     return DevtoolsListRow(
-      leading: DevtoolsPill(text: node.badgePrefix, color: color, solid: true, fontSize: 10),
-      trailing: DevtoolsIconButton(
-        tooltip: s.xrayCopyId,
-        icon: Icons.copy,
-        onPressed: () => _copy(context, s, id),
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 28,
+            height: 28,
+            child: Checkbox(
+              key: ValueKey<String>('devtools_xray_pick_${node.uid}'),
+              value: picked,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              semanticLabel: s.xraySelectRow,
+              onChanged: (_) => controller.togglePick(node),
+            ),
+          ),
+          SizedBox(width: t.spacing.xs),
+          DevtoolsPill(text: node.badgePrefix, color: color, solid: true, fontSize: 10),
+        ],
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DevtoolsIconButton(
+            key: ValueKey<String>('devtools_xray_locate_${node.uid}'),
+            tooltip: s.xrayLocate,
+            icon: Icons.my_location,
+            onPressed: () => controller.locate(node),
+          ),
+          if (node.canRename)
+            DevtoolsIconButton(
+              key: ValueKey<String>('devtools_xray_rename_${node.uid}'),
+              tooltip: s.xrayRename,
+              icon: Icons.edit_outlined,
+              onPressed: () => showXrayRenameDialog(context, controller: controller, node: node),
+            ),
+          DevtoolsIconButton(
+            tooltip: s.xrayCopyId,
+            icon: Icons.copy,
+            onPressed: () => _copy(context, s, id),
+          ),
+        ],
       ),
       // Tapping a row copies its id in one tap.
       onTap: () => _copy(context, s, id),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            id,
-            style: t.code.copyWith(
-              fontSize: 13,
-              fontStyle: node.hasId ? FontStyle.normal : FontStyle.italic,
-            ),
+          Row(
+            children: [
+              Flexible(
+                child: GestureDetector(
+                  // Tapping the suggested id edits it (rows without an id only).
+                  onTap: node.canRename
+                      ? () => showXrayRenameDialog(context, controller: controller, node: node)
+                      : () => _copy(context, s, id),
+                  child: Text(
+                    id,
+                    key: ValueKey<String>('devtools_xray_id_${node.uid}'),
+                    style: t.code.copyWith(
+                      fontSize: 13,
+                      fontStyle: node.hasId || node.isCustom ? FontStyle.normal : FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ),
+              if (node.isCustom) ...[
+                SizedBox(width: t.spacing.xs),
+                DevtoolsPill(text: s.xrayCustomBadge, color: t.accent, fontSize: 10),
+              ],
+            ],
           ),
           Text(
-            '${node.widgetType}${node.label != null ? '  -  ${node.label}' : ''}',
+            '${node.widgetType}${node.label != null ? '  -  ${node.label}' : ''}'
+            '${node.onScreen ? '' : '  -  ${s.xrayOffScreen}'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: t.label.copyWith(color: t.textMuted),
+          ),
+          // Nothing to inject: offer what automation tools can use instead.
+          if (node.usesA11yLocator)
+            GestureDetector(
+              key: ValueKey<String>('devtools_xray_a11y_${node.uid}'),
+              onTap: () => _copy(context, s, node.a11yLabel!),
+              child: Text(
+                '${s.xrayA11yHint}: ${node.a11yLabel}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.label.copyWith(color: t.info),
+              ),
+            )
+          else if (node.locateOnly)
+            Text(s.xrayLocateOnlyHint, style: t.label.copyWith(color: t.textMuted)),
+        ],
+      ),
+    );
+  }
+}
+
+enum _ExportAction { copy, share, save }
+
+/// "3 selected", Clear and the Export menu (copy / share / save to file).
+class _SelectionBar extends StatelessWidget {
+  const _SelectionBar({required this.controller, this.onShare, this.saveSelection});
+
+  final XrayController controller;
+  final DevtoolsShareHandler? onShare;
+  final XraySelectionSaver? saveSelection;
+
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+  }
+
+  Future<void> _run(BuildContext context, DevtoolsStrings s, _ExportAction action) async {
+    if (controller.pickCount == 0) {
+      _toast(context, s.xraySelectionNothing);
+      return;
+    }
+    final json = controller.exportSelection();
+    switch (action) {
+      case _ExportAction.copy:
+        await Clipboard.setData(ClipboardData(text: json));
+        if (context.mounted) _toast(context, s.xraySelectionCopied);
+      case _ExportAction.share:
+        await onShare?.call(json, subject: 'Xray selection');
+      case _ExportAction.save:
+        final file = await saveSelection?.call(json);
+        if (context.mounted) {
+          _toast(
+            context,
+            file == null ? s.xraySelectionSaveFailed : s.xraySelectionSaved(file.path),
+          );
+        }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = DevtoolsStrings.of(context);
+    final t = DevtoolsTheme.of(context);
+    PopupMenuItem<_ExportAction> item(_ExportAction a, IconData icon, String label) =>
+        PopupMenuItem<_ExportAction>(
+          value: a,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: t.sizes.iconMd, color: t.textSecondary),
+              SizedBox(width: t.spacing.md),
+              Flexible(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body),
+              ),
+            ],
+          ),
+        );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: t.spacing.md, vertical: t.spacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              s.xraySelectedCount(controller.pickCount),
+              key: const ValueKey<String>('devtools_xray_pick_count'),
+              style: t.title.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey<String>('devtools_xray_pick_clear'),
+            onPressed: controller.clearPicks,
+            child: Text(s.xrayClearSelection),
+          ),
+          PopupMenuButton<_ExportAction>(
+            key: const ValueKey<String>('devtools_xray_export_menu'),
+            tooltip: s.xrayExportSelection,
+            color: t.surfaceVariant,
+            iconSize: t.sizes.iconMd,
+            iconColor: t.textSecondary,
+            icon: const Icon(Icons.ios_share),
+            onSelected: (a) => _run(context, s, a),
+            itemBuilder: (_) => [
+              item(_ExportAction.copy, Icons.copy_all, s.xraySelectionCopy),
+              if (onShare != null) item(_ExportAction.share, Icons.ios_share, s.xraySelectionShare),
+              if (saveSelection != null)
+                item(_ExportAction.save, Icons.save_alt, s.xraySelectionSave),
+            ],
           ),
         ],
       ),
