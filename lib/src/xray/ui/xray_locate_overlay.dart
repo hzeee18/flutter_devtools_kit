@@ -238,15 +238,20 @@ class _Highlight extends StatefulWidget {
   State<_Highlight> createState() => _HighlightState();
 }
 
-class _HighlightState extends State<_Highlight> with SingleTickerProviderStateMixin {
-  // A short entry pulse that settles into a steady outline. It never fades away
-  // and nothing keeps looping: the user studies a still picture.
+class _HighlightState extends State<_Highlight> with TickerProviderStateMixin {
+  // Two motions. The entry runs once: it fades the overlay in and eases the
+  // pulse down from "look here" to a calm amplitude. The beat then keeps
+  // breathing for as long as the overlay is up, so the outline stays findable
+  // on a busy screen instead of freezing into part of the picture.
   static const Duration _entry = Duration(milliseconds: 1200);
+  static const Duration _beat = Duration(milliseconds: 1600);
   late final AnimationController _c = AnimationController(vsync: this, duration: _entry)..forward();
+  late final AnimationController _b = AnimationController(vsync: this, duration: _beat)..repeat();
 
   @override
   void dispose() {
     _c.dispose();
+    _b.dispose();
     super.dispose();
   }
 
@@ -255,13 +260,15 @@ class _HighlightState extends State<_Highlight> with SingleTickerProviderStateMi
     final t = DevtoolsTheme.of(context);
     final size = MediaQuery.sizeOf(context);
     return AnimatedBuilder(
-      animation: _c,
+      animation: Listenable.merge(<Listenable>[_c, _b]),
       builder: (context, _) {
         final v = _c.value;
         final appear = (v / 0.2).clamp(0.0, 1.0);
-        // Decaying pulse; ends at a fixed, calm value.
-        final wave = 0.5 + 0.5 * math.sin(v * math.pi * 2 * 2.5);
-        final pulse = 0.3 + 0.7 * (1 - v) * wave;
+        // The wave never stops; only how far it swings settles down, so the
+        // outline keeps moving without being loud about it.
+        final wave = 0.5 + 0.5 * math.sin(_b.value * math.pi * 2);
+        final amplitude = 1 - 0.5 * Curves.easeOut.transform(v);
+        final pulse = 0.3 + 0.7 * amplitude * wave;
         final target = widget.rect.inflate(2 + 3 * pulse);
         final labelAbove = target.top > 90;
         return Opacity(

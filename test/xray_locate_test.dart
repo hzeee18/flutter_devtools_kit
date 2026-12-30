@@ -25,6 +25,14 @@ class _ShiftState extends State<_Shift> {
   );
 }
 
+/// The locate highlight pulses for as long as it is up, so `pumpAndSettle`
+/// would wait forever. Advance a fixed stretch of frames instead.
+Future<void> _pumpFor(WidgetTester tester, [int ms = 1000]) async {
+  for (var elapsed = 0; elapsed < ms; elapsed += 50) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
 XrayNode _node(String label) =>
     Devtools.xray.result.nodes.firstWhere((n) => n.label == label && n.widgetType != 'Tab');
 
@@ -98,7 +106,7 @@ void main() {
       expect(controller.offset, 0);
 
       final future = Devtools.xray.locate(far);
-      await tester.pumpAndSettle();
+      await _pumpFor(tester);
       final st = await future;
       expect(st.status, XrayLocateStatus.found);
       expect(st.scrolled, isTrue);
@@ -211,6 +219,29 @@ void main() {
       ),
     );
 
+    testWidgets('the highlight keeps pulsing instead of freezing', (tester) async {
+      await tester.pumpWidget(page());
+      await _openInventory(tester);
+      Devtools.xray.rescan();
+      await tester.pump();
+      final beta = _node('Beta');
+      await tester.enterText(find.byKey(const ValueKey<String>('devtools_xray_search')), 'beta');
+      await tester.pump();
+
+      await tester.tap(find.byKey(ValueKey<String>('devtools_xray_locate_${beta.uid}')));
+      await tester.pump();
+      // Well past the entry animation: nothing else on screen animates here, so
+      // a scheduled frame means the outline itself is still breathing.
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey<String>('devtools_xray_locate')), findsOneWidget);
+      expect(
+        tester.binding.hasScheduledFrame,
+        isTrue,
+        reason: 'the outline froze: the pulse should keep running',
+      );
+    });
+
     testWidgets('row locate hides the page, draws the highlight, Back returns', (tester) async {
       await tester.pumpWidget(page());
       await _openInventory(tester);
@@ -313,7 +344,7 @@ void main() {
 
       // "Scroll to it": animates back, rebuilds, highlights the right row.
       final future = Devtools.xray.scrollToAndLocate(item);
-      await tester.pumpAndSettle();
+      await _pumpFor(tester);
       final back = await future;
       expect(back.status, XrayLocateStatus.found);
       final actual = tester.getRect(find.widgetWithText(TextButton, 'lazy 2'));
