@@ -5,7 +5,9 @@ import '../core/devtools_strings.dart';
 import '../core/ui/ui.dart';
 import '../db/db_tab.dart';
 import '../logs/ui/logs_tab.dart';
+import '../network/sim/ui/network_sim_tab.dart';
 import '../network/ui/network_tab.dart';
+import '../router/ui/router_tab.dart';
 import '../xray/ui/xray_tab.dart';
 
 /// The tools of the kit, in menu order.
@@ -13,7 +15,9 @@ enum DevtoolsTool {
   network(Icons.swap_vert_circle_outlined),
   logs(Icons.receipt_long_outlined),
   db(Icons.storage_outlined),
-  xray(Icons.center_focus_strong_outlined);
+  xray(Icons.center_focus_strong_outlined),
+  router(Icons.alt_route),
+  simulation(Icons.network_check);
 
   const DevtoolsTool(this.icon);
   final IconData icon;
@@ -23,6 +27,8 @@ enum DevtoolsTool {
     DevtoolsTool.logs => s.tabLogs,
     DevtoolsTool.db => s.tabDb,
     DevtoolsTool.xray => s.tabXray,
+    DevtoolsTool.router => s.tabRouter,
+    DevtoolsTool.simulation => s.tabSimulation,
   };
 }
 
@@ -48,7 +54,15 @@ class DevtoolsToolPage extends StatelessWidget {
       case DevtoolsTool.db:
         throw StateError('DB uses DbPage'); // handled in build()
       case DevtoolsTool.xray:
-        return XrayTab(controller: Devtools.xray);
+        return XrayTab(
+          controller: Devtools.xray,
+          onShare: Devtools.config.onShare,
+          saveSelection: Devtools.logger.saveXraySelection,
+        );
+      case DevtoolsTool.router:
+        return RouterTab(store: Devtools.router);
+      case DevtoolsTool.simulation:
+        return NetworkSimTab(store: Devtools.networkSim);
     }
   }
 

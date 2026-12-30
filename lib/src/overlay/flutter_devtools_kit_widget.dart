@@ -57,16 +57,15 @@ class _FlutterDevtoolsKitState extends State<FlutterDevtoolsKit> with WidgetsBin
   final GlobalKey _childKey = GlobalKey(debugLabel: 'devtools_child');
   final GlobalKey _hudKey = GlobalKey(debugLabel: 'devtools_hud');
   bool _wired = false;
+  bool _observing = false;
 
-  bool get _active {
-    final release = widget.debugReleaseModeOverride ?? kReleaseMode;
-    return widget.enabled && (!release || widget.allowInRelease);
-  }
+  /// Resolved once per (re)configuration by `Devtools.activate`: the single
+  /// place that decides on / off.
+  bool _active = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _syncActive();
   }
 
@@ -77,21 +76,53 @@ class _FlutterDevtoolsKitState extends State<FlutterDevtoolsKit> with WidgetsBin
   }
 
   void _syncActive() {
+    // Off: this is the whole cost. No store, no observer, no hook, no timer.
+    _active = Devtools.activate(
+      enabled: widget.enabled,
+      allowInRelease: widget.allowInRelease,
+      config: widget.config,
+      releaseMode: widget.debugReleaseModeOverride,
+    );
     if (_active) {
-      final cfg = widget.config;
-      if (cfg != null || !Devtools.isInitialized) Devtools.init(cfg ?? const DevtoolsConfig());
+      if (!_observing) {
+        _observing = true;
+        WidgetsBinding.instance.addObserver(this);
+      }
       if (!_wired) {
         _wired = true;
         Devtools.xray.attach(
           root: () => _childKey.currentContext,
           space: () => _hudKey.currentContext?.findRenderObject(),
           viewport: () => _hudKey.currentContext?.size,
+          // Status bar / notch / gesture bar: Xray never paints over them.
+          safeInsets: () {
+            final ctx = _hudKey.currentContext;
+            return ctx == null
+                ? EdgeInsets.zero
+                : (MediaQuery.maybeViewPaddingOf(ctx) ?? EdgeInsets.zero);
+          },
         );
       }
-    } else if (_wired) {
+    } else {
+      _release();
+    }
+  }
+
+  void _release() {
+    if (_wired) {
       _wired = false;
       Devtools.xray.detach();
     }
+    if (_observing) {
+      _observing = false;
+      WidgetsBinding.instance.removeObserver(this);
+    }
+  }
+
+  @override
+  void didChangeMetrics() {
+    // Rotation, resize, keyboard: Xray rectangles must be re-measured.
+    if (_active && Devtools.xray.showBadges) Devtools.xray.markDirty();
   }
 
   @override
@@ -101,8 +132,7 @@ class _FlutterDevtoolsKitState extends State<FlutterDevtoolsKit> with WidgetsBin
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    if (_wired) Devtools.xray.detach();
+    _release();
     super.dispose();
   }
 
@@ -120,7 +150,14 @@ class _FlutterDevtoolsKitState extends State<FlutterDevtoolsKit> with WidgetsBin
       textDirection: TextDirection.ltr,
       fit: StackFit.expand,
       children: [
-        KeyedSubtree(key: _childKey, child: widget.child),
+        NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            // Scrolling moves widgets: re-measure on the next frame (Xray only).
+            if (Devtools.xray.showBadges) Devtools.xray.markDirty();
+            return false;
+          },
+          child: KeyedSubtree(key: _childKey, child: widget.child),
+        ),
         _HudShell(strings: strings, hudKey: _hudKey),
       ],
     );
@@ -145,7 +182,7 @@ class _HudShellState extends State<_HudShell> {
   late ThemeData _materialTheme;
 
   ThemeData _themeFor(DevtoolsTheme tokens) {
-    if (!identical(tokens, _tokens)) {
+    if (tokens != _tokens) {
       _tokens = tokens;
       _materialTheme = tokens.toMaterialTheme();
     }
