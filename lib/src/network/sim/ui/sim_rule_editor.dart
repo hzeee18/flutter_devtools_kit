@@ -46,8 +46,8 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
   late String _method =
       widget.initial?.matcher.method ?? widget.suggestedMethod ?? SimMatcher.anyMethod;
 
-  /// Offered as chips: one tap, no typing, and the choice is visible instead of
-  /// hidden behind a text field holding `*`.
+  /// Offered as a dropdown beside the pattern: one tap, no typing, and which
+  /// one is active is visible instead of hidden in a text field holding `*`.
   static const List<String> _methods = <String>[
     SimMatcher.anyMethod,
     'GET',
@@ -98,32 +98,49 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(s.simRuleMethod, style: t.label.copyWith(color: t.textMuted)),
-              SizedBox(height: t.spacing.xs),
-              Wrap(
-                spacing: t.spacing.xs,
-                runSpacing: t.spacing.xs,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (final m in _methods)
-                    DevtoolsFilterChip(
-                      key: ValueKey<String>(
-                        'devtools_sim_method_${m == SimMatcher.anyMethod ? 'any' : m}',
+                  SizedBox(
+                    width: 108,
+                    child: InputDecorator(
+                      decoration: InputDecoration(labelText: s.simRuleMethod),
+                      child: DropdownButton<String>(
+                        key: const ValueKey<String>('devtools_sim_rule_method'),
+                        value: _method,
+                        isExpanded: true,
+                        isDense: true,
+                        underline: const SizedBox.shrink(),
+                        dropdownColor: t.surfaceVariant,
+                        style: t.code.copyWith(color: t.textPrimary),
+                        iconEnabledColor: t.textSecondary,
+                        items: [
+                          for (final m in _methods)
+                            DropdownMenuItem<String>(
+                              key: ValueKey<String>(
+                                'devtools_sim_method_${m == SimMatcher.anyMethod ? 'any' : m}',
+                              ),
+                              value: m,
+                              child: Text(m == SimMatcher.anyMethod ? s.simMethodAny : m),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => _method = v ?? SimMatcher.anyMethod),
                       ),
-                      label: m == SimMatcher.anyMethod ? s.simMethodAny : m,
-                      selected: _method == m,
-                      onSelected: (_) => setState(() => _method = m),
                     ),
+                  ),
+                  SizedBox(width: t.spacing.sm),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey<String>('devtools_sim_rule_pattern'),
+                      controller: _pattern,
+                      autofocus: true,
+                      autocorrect: false,
+                      style: t.code,
+                      decoration: InputDecoration(labelText: s.simRulePattern),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
                 ],
-              ),
-              SizedBox(height: t.spacing.sm),
-              TextField(
-                key: const ValueKey<String>('devtools_sim_rule_pattern'),
-                controller: _pattern,
-                autofocus: true,
-                autocorrect: false,
-                style: t.code,
-                decoration: InputDecoration(labelText: s.simRulePattern),
-                onChanged: (_) => setState(() {}),
               ),
               SizedBox(height: t.spacing.xs),
               Text(s.simRulePatternHint, style: t.label.copyWith(color: t.textMuted)),

@@ -126,11 +126,16 @@ class _SimEffectEditorState extends State<SimEffectEditor> {
   );
 
   Widget _buildDelay(DevtoolsStrings s, DevtoolsTheme t, SimRules r) {
+    // Named network types, slowest first. Raw millisecond chips are gone: the
+    // Delay and Jitter fields below already set any value, and a tester asks
+    // for "4G", not for "170 ms".
     final presets = <(String, String, SimDelayRule)>[
-      ('slow3g', s.simPresetSlow3g, SimDelayRule.slow3g),
       ('2g', s.simPreset2g, SimDelayRule.twoG),
-      ('500', s.simPreset500, SimDelayRule.ms500),
-      ('2s', s.simPreset2s, SimDelayRule.s2),
+      ('edge', s.simPresetEdge, SimDelayRule.edge),
+      ('slow3g', s.simPresetSlow3g, SimDelayRule.slow3g),
+      ('3g', s.simPreset3g, SimDelayRule.threeG),
+      ('4g', s.simPreset4g, SimDelayRule.fourG),
+      ('wifi', s.simPresetWifi, SimDelayRule.wifi),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

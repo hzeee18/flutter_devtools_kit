@@ -322,6 +322,10 @@ abstract class DevtoolsStrings {
   String get simDelayHint;
   String get simPresetSlow3g;
   String get simPreset2g;
+  String get simPresetEdge;
+  String get simPreset3g;
+  String get simPreset4g;
+  String get simPresetWifi;
   String get simPreset500;
   String get simPreset2s;
   String get simDelayMs;
@@ -888,6 +892,14 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simPresetSlow3g => 'Slow 3G';
   @override
   String get simPreset2g => '2G';
+  @override
+  String get simPresetEdge => 'Edge';
+  @override
+  String get simPreset3g => '3G';
+  @override
+  String get simPreset4g => '4G';
+  @override
+  String get simPresetWifi => 'Wi-Fi';
   @override
   String get simPreset500 => '500 ms';
   @override
@@ -1489,6 +1501,14 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simPresetSlow3g => '3G lambat';
   @override
   String get simPreset2g => '2G';
+  @override
+  String get simPresetEdge => 'Edge';
+  @override
+  String get simPreset3g => '3G';
+  @override
+  String get simPreset4g => '4G';
+  @override
+  String get simPresetWifi => 'Wi-Fi';
   @override
   String get simPreset500 => '500 ms';
   @override

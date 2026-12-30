@@ -751,4 +751,41 @@ void main() {
       expect(s.plan(Uri.parse('https://a.co/users'), 'GET'), isNull);
     });
   });
+
+  group('delay presets cover the network types a tester names', () {
+    test('each preset is enabled and ordered slowest to fastest', () {
+      final presets = <SimDelayRule>[
+        SimDelayRule.twoG,
+        SimDelayRule.edge,
+        SimDelayRule.slow3g,
+        SimDelayRule.threeG,
+        SimDelayRule.fourG,
+        SimDelayRule.wifi,
+      ];
+      for (final p in presets) {
+        expect(p.enabled, isTrue, reason: 'picking a preset turns the delay on');
+      }
+      for (var i = 1; i < presets.length; i++) {
+        expect(
+          presets[i].delay,
+          lessThan(presets[i - 1].delay),
+          reason: 'presets[$i] should be faster than the one before it',
+        );
+      }
+    });
+
+    test('every preset jitters, so latency is not suspiciously uniform', () {
+      for (final p in <SimDelayRule>[
+        SimDelayRule.twoG,
+        SimDelayRule.edge,
+        SimDelayRule.slow3g,
+        SimDelayRule.threeG,
+        SimDelayRule.fourG,
+        SimDelayRule.wifi,
+      ]) {
+        expect(p.jitter, greaterThan(Duration.zero));
+        expect(p.jitter, lessThan(p.delay), reason: 'jitter must not swamp the delay');
+      }
+    });
+  });
 }

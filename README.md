@@ -192,6 +192,10 @@ A request gets exactly one effect: **let it through**, **fail the connection**
 with a response** (any status, your own headers and body). A **delay** can be
 added on top of any of them — except an offline request, which never leaves.
 
+Delay presets, slowest first: **2G**, **Edge**, **Slow 3G**, **3G**, **4G**,
+**Wi-Fi**. Each adds jitter so the latency is not suspiciously uniform; the
+Delay and Jitter fields set any other value.
+
 ### Per-endpoint rules
 
 Rules can target one endpoint instead of every request. The quickest way to

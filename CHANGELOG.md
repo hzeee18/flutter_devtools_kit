@@ -20,6 +20,9 @@
   also the same thing. The page now offers one choice — let it through, fail the
   connection, answer with a response — with the failure kinds as a second pick.
   Delay stays separate and says so when an offline request would discard it.
+- Delay presets are named network types — 2G, Edge, Slow 3G, 3G, 4G, Wi-Fi —
+  each with jitter, instead of two profiles and two raw millisecond values.
+  `SimDelayRule.ms500` and `.s2` still exist for apps that set them.
 - The banner no longer claims requests are being altered when the master switch
   is on but nothing applies.
 - Logs: an entry clipped by line wrapping can now always be expanded. The

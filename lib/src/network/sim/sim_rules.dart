@@ -38,6 +38,29 @@ class SimDelayRule {
     delay: Duration(milliseconds: 3500),
     jitter: Duration(milliseconds: 1000),
   );
+  static const SimDelayRule edge = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 1600),
+    jitter: Duration(milliseconds: 500),
+  );
+  static const SimDelayRule threeG = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 700),
+    jitter: Duration(milliseconds: 200),
+  );
+  static const SimDelayRule fourG = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 170),
+    jitter: Duration(milliseconds: 60),
+  );
+  static const SimDelayRule wifi = SimDelayRule(
+    enabled: true,
+    delay: Duration(milliseconds: 40),
+    jitter: Duration(milliseconds: 15),
+  );
+
+  /// Kept for apps already setting them; the page offers named network types
+  /// instead, and the Delay / Jitter fields cover any other value.
   static const SimDelayRule ms500 = SimDelayRule(enabled: true, delay: Duration(milliseconds: 500));
   static const SimDelayRule s2 = SimDelayRule(enabled: true, delay: Duration(seconds: 2));
 
