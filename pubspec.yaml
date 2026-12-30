@@ -7,6 +7,21 @@ version: 0.3.0
 repository: https://github.com/hzeee18/flutter_devtools_kit
 homepage: https://github.com/hzeee18/flutter_devtools_kit
 
+# Shown on the package page. Paths are relative to the package root.
+screenshots:
+  - description: The floating button fans out a radial menu of the six tools.
+    path: doc/screenshots/01-radial-menu.png
+  - description: Network inspector - every request, with status, timing and size.
+    path: doc/screenshots/02-network.png
+  - description: Logs console with Build Information and per-level entries.
+    path: doc/screenshots/03-logs.png
+  - description: Network Simulation - one effect per request, plus a delay.
+    path: doc/screenshots/04-simulation.png
+  - description: An endpoint rule - method, URL pattern and what to do.
+    path: doc/screenshots/05-endpoint-rule.png
+  - description: Xray - on-device widget identifiers for QA automation.
+    path: doc/screenshots/06-xray.png
+
 environment:
   sdk: ">=3.9.0 <4.0.0"
   flutter: ">=3.35.0"

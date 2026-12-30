@@ -14,6 +14,16 @@ floating button that fans out a radial menu with six tools:
 
 The UI follows the device language (English and Indonesian built in).
 
+## Screenshots
+
+| Radial menu | Network | Logs + Build Information |
+|---|---|---|
+| ![Radial menu](doc/screenshots/01-radial-menu.png) | ![Network](doc/screenshots/02-network.png) | ![Logs](doc/screenshots/03-logs.png) |
+
+| Simulation | Endpoint rule | Xray |
+|---|---|---|
+| ![Simulation](doc/screenshots/04-simulation.png) | ![Endpoint rule](doc/screenshots/05-endpoint-rule.png) | ![Xray](doc/screenshots/06-xray.png) |
+
 > Community package. Not affiliated with, endorsed by, or part of Google or
 > the Flutter team. "Flutter" is a trademark of Google LLC.
 
