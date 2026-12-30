@@ -201,6 +201,18 @@ class XrayScanner {
           anchorType = a.$2;
         }
       }
+      // A control a package built around app code (the GestureDetector inside a
+      // design-system button): nothing below it belongs to the app, so anchor on
+      // the nearest widget above that the app itself wrote. That call site is the
+      // only thing in app source an id can be injected into. Tooltip bubbles are
+      // anchored by _anchorBubbles instead, by message.
+      if (source == null && XraySourceLocator.isAvailable && type != 'TooltipBubble') {
+        final a = _ancestorAnchor(el);
+        if (a != null) {
+          source = a.$1;
+          anchorType = a.$2;
+        }
+      }
       raw.add(
         _Raw(
           el.hashCode,
@@ -416,7 +428,10 @@ class XrayScanner {
         .map(
           (r) => XrayNaming.buildId(
             screen: r.screen,
-            widgetType: r.type,
+            // The anchor, when there is one: the id is injected into that call,
+            // so naming the tapped widget would promise the wrong thing to
+            // whoever reads the id later. Same rule as XrayNode.toPick().
+            widgetType: r.anchorType ?? r.type,
             label: r.label,
             index: r.index,
             template: config.namingTemplate,
@@ -545,6 +560,54 @@ class XrayScanner {
     }
 
     el.visitChildren((c) => walk(c, 0));
+    return found;
+  }
+
+  /// Loop bound for [_ancestorAnchor], not a correctness rule - size is (see
+  /// [_ancestorAnchorMaxAreaRatio]). It has to be generous: Flutter's own
+  /// Material / Ink plumbing already costs about 20 ancestors, so a measured
+  /// design-system button sat 24 above the control it exposes.
+  @visibleForTesting
+  static int debugAncestorAnchorHops = 64;
+
+  /// How much bigger than the control an ancestor may be and still count as the
+  /// component that owns it.
+  ///
+  /// Distance cannot answer this. Measured: a design-system button is 1.0x to
+  /// 1.26x the area of the control inside it, at 12 to 24 ancestors; a control
+  /// that is merely one part of a bigger widget sits at 19.6x (a `Stepper`'s
+  /// own button) or 187x (a date-picker cell against the whole app) - and 24
+  /// hops is in between the two, so no hop threshold separates them.
+  static const double _ancestorAnchorMaxAreaRatio = 6;
+
+  /// Nearest widget above [el] that the app itself wrote, with its location and
+  /// type: the `AppButton(...)` call around a package-built `GestureDetector`.
+  /// Private types are skipped - the CLI needs a constructor call it can find.
+  static (XraySourceLocation, String)? _ancestorAnchor(Element el) {
+    final box = el.renderObject;
+    if (box is! RenderBox || !box.hasSize) return null;
+    final area = box.size.width * box.size.height;
+    if (area <= 0) return null;
+    final limit = area * _ancestorAnchorMaxAreaRatio;
+
+    (XraySourceLocation, String)? found;
+    var hops = 0;
+    el.visitAncestorElements((a) {
+      // Area only grows on the way up, so this is the test and the early stop
+      // at once: once an ancestor is clearly bigger than the control, so is
+      // everything above it, and the walk ends instead of running to the bound.
+      final ro = a.renderObject;
+      if (ro is RenderBox && ro.hasSize && ro.size.width * ro.size.height > limit) return false;
+      final loc = XraySourceLocator.of(a);
+      if (loc != null) {
+        final t = XrayCatalog.normalize(a.widget.runtimeType.toString());
+        if (t.isNotEmpty && !t.startsWith('_')) {
+          found = (loc, t);
+          return false;
+        }
+      }
+      return ++hops < debugAncestorAnchorHops;
+    });
     return found;
   }
 

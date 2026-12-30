@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Element, ScrollableState;
 
 import 'core/xray_selection.dart';
+import 'xray_source_locator.dart';
 
 /// How a widget is identified.
 enum XrayIdType { semantics, valueKey, both, missing }
@@ -128,6 +129,17 @@ class XrayNode {
 
   /// True when an id can be injected into app source for this widget.
   bool get injectable => !locateOnly && !frameworkInternal;
+
+  /// Whether `xray_generate --selection` can actually find this widget again.
+  ///
+  /// Without a creation location the CLI has to match the label as a string
+  /// literal, which an app that builds its labels at runtime (i18n) never has.
+  /// A widget that already carries an id needs nothing generated.
+  ///
+  /// When the build records no creation locations at all, matching by label is
+  /// the designed path rather than a shortfall, so this stays true: the lack of
+  /// a location says nothing about this particular widget.
+  bool get canGenerate => injectable && (hasSource || hasId || !XraySourceLocator.isAvailable);
 
   /// Whether the accessibility label is the way to target this widget.
   bool get usesA11yLocator => !hasId && !injectable && (a11yLabel?.isNotEmpty ?? false);

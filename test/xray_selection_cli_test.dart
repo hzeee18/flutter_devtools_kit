@@ -208,6 +208,18 @@ void main() {
       expect(out, contains('Injected: 2'));
     });
 
+    // Reported from an i18n app: the label comes from a translation lookup, so
+    // it is never a literal in source and the label fallback cannot ever match.
+    // The CLI used to blame the literal without saying why it would not be one.
+    test('a label built at runtime says so instead of just "not found"', () async {
+      final (_, out, _) = await run([
+        pick('cart_page_button_login', 'GestureDetector', label: 'Sign in to your account'),
+      ]);
+      expect(out, contains('Not found: 1'));
+      expect(out, contains('built at runtime'));
+      expect(out, contains('--track-widget-creation'));
+    });
+
     test('ambiguous and missing entries are skipped and reported, never guessed', () async {
       final (code, out, _) = await run([
         pick('cart_page_text_twin', 'Text', label: 'Twin'),

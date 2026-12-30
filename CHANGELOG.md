@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.5.0 - 2026-12-30
+
+Two defects reported from real use in an app that combines a design-system
+package with i18n.
+
+- **`allowInRelease` now works on its own.** `FlutterDevtoolsKit.enabled`
+  defaulted to `!kReleaseMode`, and the release check returns early on a false
+  `enabled`, so a `--release` build had the kit switched off before
+  `allowInRelease` was ever read — the kit disabled itself in exactly the QA
+  build it was meant to run in. There were two layers of release gating and the
+  outer one was silent; the outer one is gone. `allowInRelease` (on the wrapper
+  or in `DevtoolsConfig`) is the only release switch now.
+
+  **API change:** `FlutterDevtoolsKit.enabled` is now `bool?`, null meaning
+  "not specified". Passing `enabled:` still works; only code that *reads*
+  `kit.enabled` needs updating. Remove `enabled: !kReleaseMode` from your
+  wrapper — that is the pattern that caused this, and the README no longer
+  shows it.
+
+- **A control a package built now anchors on the widget the app wrote.**
+  Picking a button inside a design-system component exported `file: null`,
+  because the creation location belongs to the package and is discarded. The
+  `screen + type + label` fallback then needs the label as a string literal,
+  which an app that translates its labels never has — so "pick on device →
+  export → `xray_generate --selection`" could not succeed at all for such a
+  widget, and only said so at the end, in the CLI.
+
+  The scanner now walks up from a control with no app location to the nearest
+  widget the app itself wrote and reports that call site, the way tooltip
+  bubbles have always been anchored. What counts as "the component" is decided
+  by size, not by distance: an ancestor up to 6x the control's area is the
+  component that owns it, anything larger is the page around it. Measured, a
+  design-system button is 1.0x to 1.26x its control at 12 to 24 ancestors,
+  while a control that is merely one part of a bigger widget sits at 19.6x (a
+  `Stepper`'s own button) or 187x (a date-picker cell against the whole app) -
+  and 24 hops falls between the two, so no distance threshold separates them.
+  Distance remains only as a loop bound, and has to be generous: Flutter's own
+  Material / Ink plumbing already costs about 20 ancestors before a design
+  system's own wrappers are counted.
+
+  **Behaviour change:** such an entry's `widgetType` is now the component
+  (`AppButton`) rather than the tapped widget (`GestureDetector`), and the id is
+  injected at the component's call site. Selection files exported before this
+  change are unaffected: they already carried no location.
+
+  The suggested id follows the anchor too. It was built from the tapped
+  widget's type while the export already used the anchor's, so a pick could be
+  called `login_page_gesture_detector_...` for something injected into
+  `AppButton` - a name that promises the wrong widget to whoever reads it later.
+  This also corrects the anchoring that was already there: a legacy
+  `BottomNavigationBar` tile is now suggested as `screen_icon_bottom_home`
+  rather than `screen_gesture_detector_bottom_home`, because the id lands on
+  that `Icon(...)`. Ids already written into source are untouched.
+
+  Consider registering your design system's components in
+  `XrayConfig.customTargetWidgets` as well. A registered component is listed in
+  its own right, with its own location, label and index, which is a better
+  entry than any anchor — anchoring is what makes the default right for
+  components nobody registered.
+
+- **Widgets that cannot be generated say so while you pick them.** The export
+  bar warns how many of the selected entries have no source location, and a
+  framework-built row with no accessibility label is no longer silent.
+  `XrayNode.canGenerate` is the programmatic form of the same question.
+
+- When a labelled entry has no location and nothing matched, the CLI's
+  `[NOT FOUND]` line now names the likely cause — a label built at runtime is
+  never a literal — instead of only reporting the literal as missing.
+
+- Pinned Flutter 3.47.8 in `.fvmrc`. The project had no pin and inherited one
+  from the developer's home directory, so local runs could silently use a
+  different SDK than the version CI pins.
+
 ## 0.4.1 - 2026-12-30
 
 - **Credentials in request and response bodies are masked.** Only headers were
