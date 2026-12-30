@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- **Per-endpoint simulation.** Rules can target one endpoint instead of every
+  request. A pattern matches `host + path` with `*` as the only wildcard; the
+  scheme, port and query string are not part of it. Rules are tried in order
+  and the first match wins, including when it simulates nothing — which is how
+  one endpoint is let through while the rest fail. With no match, the global
+  rules apply as before. A simulated response names the pattern that claimed it
+  in its SIM pill. Rules are created from a request in **Network** via
+  **Simulate this endpoint**, with the pattern filled in, or by hand on the
+  Simulation page. They are not persisted across restarts.
+- **The Simulation page asks one question instead of offering four switches.**
+  Offline, Force error and Mock response were resolved in a fixed order, so two
+  of them armed meant one was silently ignored; a forced status and a mock were
+  also the same thing. The page now offers one choice — let it through, fail the
+  connection, answer with a response — with the failure kinds as a second pick.
+  Delay stays separate and says so when an offline request would discard it.
+- The banner no longer claims requests are being altered when the master switch
+  is on but nothing applies.
+- Logs: an entry clipped by line wrapping can now always be expanded. The
+  affordance used to be guessed from the character count, so a short message
+  that wrapped past three lines was cut with no way to open it.
+- Xray: the locate highlight keeps pulsing instead of freezing after its entry
+  animation, and the Custom ID and Naming fields no longer lose backspace on
+  Android keyboards.
+- Xray: the radial menu steps away from a screen edge while open, so six items
+  sit on a full ring (~72px) instead of a wide arc (~139px).
+
+`SimRules`, `SimErrorKind`, `SimMockRule`, `NetworkSimStore.rules` and
+`SimRuleSource` are unchanged; this release only adds to them.
+
 ## 0.2.0 - 2026-12-30
 
 - **Network Simulation** (6th tool, "Simulation" in the menu): global fault injection

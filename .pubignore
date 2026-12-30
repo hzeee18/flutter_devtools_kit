@@ -1,0 +1,5 @@
+# Process artifacts: design docs and implementation plans belong in the repo,
+# not in the archive people download. Keeping them out also satisfies pub's
+# "doc/ not docs/" layout check without renaming a directory whose contents
+# were never meant to ship.
+docs/

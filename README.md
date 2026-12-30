@@ -23,7 +23,7 @@ Three lines get you everything (Network, Logs, DB, Xray, Router):
 
 ```yaml
 dev_dependencies:
-  flutter_devtools_kit: ^0.2.0
+  flutter_devtools_kit: ^0.3.0
 ```
 
 ```dart
@@ -185,8 +185,38 @@ friends are masked as `***` by default (also in cURL output).
 
 Fault injection so QA can test slow networks, failures and odd responses
 **without touching the backend**. Open **Simulation** in the floating menu.
-Scope is **global**: one set of rules applies to every request (no per-endpoint
-rules). Everything is **off by default**.
+Everything is **off by default**.
+
+A request gets exactly one effect: **let it through**, **fail the connection**
+(no connectivity, connection/receive timeout, refused, no route) or **answer
+with a response** (any status, your own headers and body). A **delay** can be
+added on top of any of them — except an offline request, which never leaves.
+
+### Per-endpoint rules
+
+Rules can target one endpoint instead of every request. The quickest way to
+make one is from a request you have just seen: open it in **Network** and tap
+**Simulate this endpoint** — the pattern arrives filled in.
+
+A pattern is matched against `host + path`. The scheme, the port and the query
+string are not part of it, so a rule survives a move between environments.
+`*` stands for any run of characters, `/` included; everything else is literal.
+
+```
+GET  */api/users/*     GET https://a.co/api/users/42?x=1
+*    api.foo.com/*     every method on that host
+POST */checkout        only that exact path
+```
+
+Rules are tried top to bottom and **the first match wins** — later rules are
+not consulted. A rule that matches but simulates nothing still wins, which is
+how you let one endpoint through while everything else fails. When no rule
+matches, the settings under **Everything else** apply, exactly as before.
+
+A simulated response carries the pattern that claimed it in its SIM pill, so
+with several rules in play you can see which one fired.
+
+Rules live in memory: they are gone after a restart.
 
 | Rule | What it does |
 |------|--------------|
