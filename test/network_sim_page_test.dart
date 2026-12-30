@@ -248,10 +248,8 @@ void main() {
       await tester.pumpWidget(
         _host(
           Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showSimRuleEditor(context),
-              child: const Text('open'),
-            ),
+            builder: (context) =>
+                TextButton(onPressed: () => showSimRuleEditor(context), child: const Text('open')),
           ),
         ),
       );
@@ -414,10 +412,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
       await tester.pumpAndSettle();
-      expect(
-        Devtools.network.sim.endpointRules.single.matcher.pattern,
-        'api.test/api/users/42',
-      );
+      expect(Devtools.network.sim.endpointRules.single.matcher.pattern, 'api.test/api/users/42');
       dio.close();
     });
   });

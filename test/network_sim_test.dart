@@ -716,10 +716,7 @@ void main() {
     test('a rule can be edited in place and removed', () {
       final s = NetworkSimStore()..setEnabled(true);
       s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
-      s.updateEndpointRule(
-        0,
-        const SimEndpointRule(matcher: SimMatcher(pattern: '*/orders')),
-      );
+      s.updateEndpointRule(0, const SimEndpointRule(matcher: SimMatcher(pattern: '*/orders')));
       expect(s.endpointRules.single.matcher.pattern, '*/orders');
       s.removeEndpointRule(0);
       expect(s.endpointRules, isEmpty);
