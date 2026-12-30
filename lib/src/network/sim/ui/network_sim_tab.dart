@@ -37,6 +37,7 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
   String _summary(DevtoolsStrings s) {
     if (!_store.enabled) return s.simSummaryOff;
     final r = _rules;
+    final armed = _store.endpointRules.where((e) => e.enabled && e.rules.anyActive).length;
     // Latency is dropped for an offline request, which never leaves.
     final delayCounts = r.delay.enabled && !(r.effect == SimEffect.fail && r.offline);
     final parts = <String>[
@@ -49,7 +50,10 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
           s.simSummaryError(r.error.kind, r.error.statusCode),
       if (r.effect == SimEffect.respond) s.simSummaryMock(r.mock.statusCode),
     ];
-    return parts.isEmpty ? s.simSummaryNone : parts.join('  ·  ');
+    // Endpoint rules alter requests too; a summary that ignored them claimed
+    // nothing was happening while a rule was busy mocking.
+    final all = <String>[if (armed > 0) s.simSummaryRules(armed), ...parts];
+    return all.isEmpty ? s.simSummaryNone : all.join('  ·  ');
   }
 
   Future<void> _addRule() async {
@@ -181,8 +185,8 @@ class _NetworkSimTabState extends State<NetworkSimTab> {
             // nothing, and claiming otherwise is what made the page confusing.
             if (on)
               _ActiveBanner(
-                text: r.anyActive ? s.simActiveBanner : s.simIdleBanner,
-                live: r.anyActive,
+                text: _store.anyActive ? s.simActiveBanner : s.simIdleBanner,
+                live: _store.anyActive,
               ),
             _SummaryCard(title: s.simSummaryTitle, text: _summary(s), active: on),
             const DevtoolsDivider(),

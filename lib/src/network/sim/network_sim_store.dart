@@ -37,6 +37,11 @@ class NetworkSimStore extends ChangeNotifier implements SimRuleSource {
 
   SimRules get rules => _rules;
 
+  /// Whether anything at all would alter a request: the global rules, or any
+  /// enabled endpoint rule that actually does something. A rule that matches
+  /// but simulates nothing changes no request, so it does not count.
+  bool get anyActive => _rules.anyActive || _endpoints.any((r) => r.enabled && r.rules.anyActive);
+
   /// The endpoint rules, first-matched-first.
   List<SimEndpointRule> get endpointRules => List<SimEndpointRule>.unmodifiable(_endpoints);
 

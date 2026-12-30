@@ -416,4 +416,57 @@ void main() {
       dio.close();
     });
   });
+
+  group('the page counts endpoint rules as rules', () {
+    void tall(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    Future<void> pumpWith(WidgetTester tester, NetworkSimStore s) async {
+      await tester.pumpWidget(_host(NetworkSimTab(store: s)));
+      await tester.pump();
+    }
+
+    testWidgets('an armed endpoint rule is not "no rule is enabled"', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true, statusCode: 302)),
+        ),
+      );
+      await pumpWith(tester, s);
+      expect(_summary(tester), isNot(const DevtoolsStringsEn().simSummaryNone));
+      expect(
+        find.text(const DevtoolsStringsEn().simActiveBanner),
+        findsOneWidget,
+        reason: 'requests really are being altered',
+      );
+    });
+
+    testWidgets('a disabled rule does not count', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(
+        const SimEndpointRule(
+          matcher: SimMatcher(pattern: '*/users'),
+          rules: SimRules(mock: SimMockRule(enabled: true)),
+          enabled: false,
+        ),
+      );
+      await pumpWith(tester, s);
+      expect(find.text(const DevtoolsStringsEn().simIdleBanner), findsOneWidget);
+    });
+
+    testWidgets('a rule that simulates nothing does not count either', (tester) async {
+      tall(tester);
+      final s = NetworkSimStore()..setEnabled(true);
+      s.addEndpointRule(const SimEndpointRule(matcher: SimMatcher(pattern: '*/users')));
+      await pumpWith(tester, s);
+      expect(find.text(const DevtoolsStringsEn().simIdleBanner), findsOneWidget);
+    });
+  });
 }

@@ -299,6 +299,7 @@ abstract class DevtoolsStrings {
   String get simDelayIgnored;
   String get simIdleBanner;
   String simMatched(String pattern);
+  String simSummaryRules(int count);
   String get simSimulateThis;
   String get simRulesTitle;
   String get simRulesEmpty;
@@ -839,6 +840,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
   String get simIdleBanner => 'Simulation is on, but nothing is changed yet.';
   @override
   String simMatched(String pattern) => 'matched $pattern';
+  @override
+  String simSummaryRules(int count) => count == 1 ? '1 endpoint rule' : '\$count endpoint rules';
   @override
   String get simSimulateThis => 'Simulate this endpoint';
   @override
@@ -1434,6 +1437,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
   String get simIdleBanner => 'Simulasi aktif, tapi belum ada yang diubah.';
   @override
   String simMatched(String pattern) => 'cocok $pattern';
+  @override
+  String simSummaryRules(int count) => '\$count aturan endpoint';
   @override
   String get simSimulateThis => 'Simulasikan endpoint ini';
   @override
