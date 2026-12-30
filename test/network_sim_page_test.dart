@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_devtools_kit/flutter_devtools_kit.dart';
+import 'package:flutter_devtools_kit/src/core/ui/ui.dart';
 import 'package:flutter_devtools_kit/src/network/sim/sim_input.dart';
 import 'package:flutter_devtools_kit/src/network/sim/ui/network_sim_tab.dart';
 import 'package:flutter_devtools_kit/src/network/sim/ui/sim_rule_editor.dart';
@@ -243,6 +244,62 @@ void main() {
       expect(saved!.enabled, isTrue);
     });
 
+    testWidgets('the method is picked from chips, and lands on the rule', (tester) async {
+      tall(tester);
+      SimEndpointRule? saved;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await showSimRuleEditor(context, suggestedPattern: '/users');
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_method_POST')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_method_GET')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
+      await tester.pumpAndSettle();
+
+      expect(saved!.matcher.method, 'GET', reason: 'the last pick wins, one method at a time');
+      expect(saved!.matcher.matches(Uri.parse('https://a.co/users'), 'GET'), isTrue);
+      expect(
+        saved!.matcher.matches(Uri.parse('https://a.co/users'), 'POST'),
+        isFalse,
+        reason: 'POST /users must be left alone',
+      );
+    });
+
+    testWidgets('a rule starts on any method', (tester) async {
+      tall(tester);
+      SimEndpointRule? saved;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                saved = await showSimRuleEditor(context, suggestedPattern: '/users');
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));
+      await tester.pumpAndSettle();
+      expect(saved!.matcher.method, SimMatcher.anyMethod);
+    });
+
     testWidgets('a blank pattern cannot be saved', (tester) async {
       tall(tester);
       await tester.pumpWidget(
@@ -404,10 +461,12 @@ void main() {
       );
       expect(
         tester
-            .widget<TextField>(find.byKey(const ValueKey<String>('devtools_sim_rule_method')))
-            .controller!
-            .text,
-        'GET',
+            .widget<DevtoolsFilterChip>(
+              find.byKey(const ValueKey<String>('devtools_sim_method_GET')),
+            )
+            .selected,
+        isTrue,
+        reason: 'the request method arrives already picked',
       );
 
       await tester.tap(find.byKey(const ValueKey<String>('devtools_sim_rule_save')));

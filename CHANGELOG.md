@@ -11,7 +11,9 @@
   rules apply as before. A simulated response names the pattern that claimed it
   in its SIM pill. Rules are created from a request in **Network** via
   **Simulate this endpoint**, with the pattern filled in, or by hand on the
-  Simulation page. They are not persisted across restarts.
+  Simulation page. The method is chosen from chips, so `GET /users` and
+  `POST /users` can be given different rules. They are not persisted across
+  restarts.
 - **The Simulation page asks one question instead of offering four switches.**
   Offline, Force error and Mock response were resolved in a fixed order, so two
   of them armed meant one was silently ignored; a forced status and a mock were

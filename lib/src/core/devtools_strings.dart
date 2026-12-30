@@ -313,6 +313,7 @@ abstract class DevtoolsStrings {
   String get simRulePattern;
   String get simRulePatternHint;
   String get simRuleMethod;
+  String get simMethodAny;
   String get simRuleSave;
   String get simRuleCancel;
   String get simOffline;
@@ -869,6 +870,8 @@ class DevtoolsStringsEn extends DevtoolsStrings {
       'Starts with / = any host. * matches anything. Query and port are ignored.';
   @override
   String get simRuleMethod => 'Method';
+  @override
+  String get simMethodAny => 'Any';
   @override
   String get simRuleSave => 'Save';
   @override
@@ -1468,6 +1471,8 @@ class DevtoolsStringsId extends DevtoolsStrings {
       'Diawali / = host apa pun. * cocok apa saja. Query dan port diabaikan.';
   @override
   String get simRuleMethod => 'Method';
+  @override
+  String get simMethodAny => 'Semua';
   @override
   String get simRuleSave => 'Simpan';
   @override

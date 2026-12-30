@@ -205,10 +205,13 @@ the query string are left out, so a rule survives a move between environments.
 
 ```
 GET  /api/users/*        that path on any host
-*    api.foo.com/*       every method on that host
+Any  api.foo.com/*       every method on that host
 POST */checkout          any host, that exact path
 GET  a.co/api/users/42   one request, one environment
 ```
+
+The method is picked from chips (Any, GET, POST, PUT, PATCH, DELETE), so
+`GET /users` and `POST /users` can be given different rules.
 
 Rules are tried top to bottom and **the first match wins** — later rules are
 not consulted. A rule that matches but simulates nothing still wins, which is

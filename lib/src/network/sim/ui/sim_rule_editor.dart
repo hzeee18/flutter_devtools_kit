@@ -43,9 +43,19 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
   late final TextEditingController _pattern = TextEditingController(
     text: widget.initial?.matcher.pattern ?? widget.suggestedPattern ?? '',
   );
-  late final TextEditingController _method = TextEditingController(
-    text: widget.initial?.matcher.method ?? widget.suggestedMethod ?? SimMatcher.anyMethod,
-  );
+  late String _method =
+      widget.initial?.matcher.method ?? widget.suggestedMethod ?? SimMatcher.anyMethod;
+
+  /// Offered as chips: one tap, no typing, and the choice is visible instead of
+  /// hidden behind a text field holding `*`.
+  static const List<String> _methods = <String>[
+    SimMatcher.anyMethod,
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+  ];
   late SimEndpointRule _rule =
       widget.initial ??
       SimEndpointRule(
@@ -62,17 +72,13 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
   @override
   void dispose() {
     _pattern.dispose();
-    _method.dispose();
     super.dispose();
   }
 
   void _save() {
     Navigator.of(context).pop(
       _rule.copyWith(
-        matcher: SimMatcher(
-          method: _method.text.trim().isEmpty ? SimMatcher.anyMethod : _method.text.trim(),
-          pattern: _pattern.text.trim(),
-        ),
+        matcher: SimMatcher(method: _method, pattern: _pattern.text.trim()),
       ),
     );
   }
@@ -92,33 +98,32 @@ class _SimRuleDialogState extends State<_SimRuleDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Text(s.simRuleMethod, style: t.label.copyWith(color: t.textMuted)),
+              SizedBox(height: t.spacing.xs),
+              Wrap(
+                spacing: t.spacing.xs,
+                runSpacing: t.spacing.xs,
                 children: [
-                  SizedBox(
-                    width: 110,
-                    child: TextField(
-                      key: const ValueKey<String>('devtools_sim_rule_method'),
-                      controller: _method,
-                      autocorrect: false,
-                      style: t.code,
-                      decoration: InputDecoration(labelText: s.simRuleMethod),
-                      onChanged: (_) => setState(() {}),
+                  for (final m in _methods)
+                    DevtoolsFilterChip(
+                      key: ValueKey<String>(
+                        'devtools_sim_method_${m == SimMatcher.anyMethod ? 'any' : m}',
+                      ),
+                      label: m == SimMatcher.anyMethod ? s.simMethodAny : m,
+                      selected: _method == m,
+                      onSelected: (_) => setState(() => _method = m),
                     ),
-                  ),
-                  SizedBox(width: t.spacing.sm),
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey<String>('devtools_sim_rule_pattern'),
-                      controller: _pattern,
-                      autofocus: true,
-                      autocorrect: false,
-                      style: t.code,
-                      decoration: InputDecoration(labelText: s.simRulePattern),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
                 ],
+              ),
+              SizedBox(height: t.spacing.sm),
+              TextField(
+                key: const ValueKey<String>('devtools_sim_rule_pattern'),
+                controller: _pattern,
+                autofocus: true,
+                autocorrect: false,
+                style: t.code,
+                decoration: InputDecoration(labelText: s.simRulePattern),
+                onChanged: (_) => setState(() {}),
               ),
               SizedBox(height: t.spacing.xs),
               Text(s.simRulePatternHint, style: t.label.copyWith(color: t.textMuted)),
